@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-openjdk-runtime:
     name: Build iOS 15 OpenJDK runtime
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
 
     steps:
@@ -38,7 +38,7 @@ jobs:
         if: steps.runtime-cache.outputs.cache-matched-key == ''
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: "15.4"
+          xcode-version: "16.4"
 
       # The pinned OpenJDK Mobile revision was built upstream with JDK 24.
       # A JDK 26 boot compiler exposes newer PreviewFeature metadata and makes
