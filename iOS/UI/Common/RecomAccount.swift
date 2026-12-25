@@ -93,11 +93,12 @@ struct RecomAccountView: View {
     @State private var password = ""
     @State private var message: String?
     @State private var busy = false
+    @State private var signedIn = false
 
     var body: some View {
         NavigationView {
             Form {
-                if RecomAccount.signedIn {
+                if RecomAccount.signedIn || signedIn {
                     NavigationLink("Choose genres", destination: RecomTasteView())
                     RecomSyncButton()
                     Button("Sign out") {
@@ -112,12 +113,13 @@ struct RecomAccountView: View {
                         .disabled(busy)
                     Button(creating ? "I have an account" : "Sign up") { creating.toggle() }
                     NavigationLink("Continue with AniList") {
-                        RecomWebLogin { presentation.wrappedValue.dismiss() }
+                        RecomWebLogin { signedIn = true }
                     }
                     if let message { Text(message) }
                 }
             }
             .navigationTitle("Recom account")
+            .toolbar { Button(signedIn || RecomAccount.signedIn ? "Done" : "Skip") { presentation.wrappedValue.dismiss() } }
         }
     }
 
@@ -134,7 +136,7 @@ struct RecomAccountView: View {
             } else {
                 try await RecomAccount.signIn(email: email, password: password)
             }
-            presentation.wrappedValue.dismiss()
+            signedIn = true
         } catch {
             message = error.localizedDescription
         }
@@ -264,8 +266,8 @@ struct RecomRatingView: View {
 }
 
 extension RecomAccount {
-    /// Replaces the genres chosen on Recom. Art styles and tropes are left as they are.
-    static func saveGenres(_ genres: Set<String>) async throws {
+    /// Replaces the taste chosen on Recom, using the same tables as the website.
+    static func saveTaste(genres: Set<String>, styles: Set<String>, tropes: Set<String>, origins: Set<String>) async throws {
         guard
             await cookie() != nil,
             let data = session,
@@ -286,44 +288,75 @@ extension RecomAccount {
                 throw URLError(.badServerResponse)
             }
         }
-        try await send("DELETE", "user_genres?user_id=eq.\(id)")
-        try await send("POST", "user_genres", genres.map { ["user_id": id, "genre": $0] })
-        try await send("POST", "user_preferences?on_conflict=user_id", ["user_id": id, "onboarding_completed": true] as [String: Any])
+        for (table, column, values) in [
+            ("user_genres", "genre", genres), ("user_art_preferences", "style", styles), ("user_tropes", "trope", tropes)
+        ] {
+            try await send("DELETE", "\(table)?user_id=eq.\(id)")
+            if !values.isEmpty { try await send("POST", table, values.map { ["user_id": id, column: $0] }) }
+        }
+        var request = URLRequest(url: URL(string: supabase + "/rest/v1/user_preferences?select=reading")!)
+        request.setValue(key, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (old, _) = try await URLSession.shared.data(for: request)
+        let rows = (try JSONSerialization.jsonObject(with: old)) as? [[String: Any]]
+        var reading = rows?.first?["reading"] as? [String: Any] ?? [:]
+        reading["origins"] = Array(origins)
+        let row: [String: Any] = ["user_id": id, "onboarding_completed": true, "reading": reading]
+        try await send("POST", "user_preferences?on_conflict=user_id", row)
     }
 }
 
 struct RecomTasteView: View {
-    private let genres = [
-        "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery",
-        "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"
+    private let sections: [(String, [String])] = [
+        ("Which genres do you reach for? Choose at least three.", [
+            "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery",
+            "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"
+        ]),
+        ("Art you like looking at", [
+            "Clean and detailed", "Soft and delicate", "Dark and gritty", "Bold action lines", "Full-color webtoon", "Retro"
+        ]),
+        ("Tropes", [
+            "Isekai", "Reincarnation", "Time Manipulation", "Revenge", "Villainess", "School",
+            "Dungeon", "Cultivation", "Found Family", "Post-Apocalyptic", "Super Power", "Martial Arts"
+        ]),
+        ("What do you read? Leave empty for all.", ["JP", "KR", "CN"])
     ]
+    private let names = ["JP": "Manga (Japan)", "KR": "Manhwa (Korea)", "CN": "Manhua (China)"]
     @State private var chosen: Set<String> = []
     @State private var status: String?
 
+    private func picked(_ section: Int) -> Set<String> { chosen.intersection(sections[section].1) }
+
     var body: some View {
         List {
-            ForEach(genres, id: \.self) { genre in
-                Button {
-                    chosen.formSymmetricDifference([genre])
-                } label: {
-                    HStack {
-                        Text(genre)
-                        Spacer()
-                        if chosen.contains(genre) { Image(systemName: "checkmark") }
+            ForEach(sections, id: \.0) { title, options in
+                Section(header: Text(title)) {
+                    ForEach(options, id: \.self) { option in
+                        Button {
+                            chosen.formSymmetricDifference([option])
+                        } label: {
+                            HStack {
+                                Text(names[option] ?? option)
+                                Spacer()
+                                if chosen.contains(option) { Image(systemName: "checkmark") }
+                            }
+                        }
                     }
                 }
             }
-            Button("Save (replaces your Recom genres)") {
+            Button("Save (replaces your Recom taste)") {
                 Task { @MainActor in
                     do {
-                        try await RecomAccount.saveGenres(chosen)
+                        try await RecomAccount.saveTaste(
+                            genres: picked(0), styles: picked(1), tropes: picked(2), origins: picked(3)
+                        )
                         status = "Saved"
                     } catch {
                         status = error.localizedDescription
                     }
                 }
             }
-            .disabled(chosen.isEmpty)
+            .disabled(picked(0).count < 3)
             if let status { Text(status) }
         }
         .navigationTitle("Your taste")

@@ -73,6 +73,12 @@ struct ForYouView: View {
         .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {
             if let preview { sheet(preview) }
         }
+        .onAppear {
+            if !UserDefaults.standard.bool(forKey: "recom.welcomed") {
+                UserDefaults.standard.set(true, forKey: "recom.welcomed")
+                showAccount = true
+            }
+        }
         .task { if shelves.isEmpty { await load() } }
     }
 
