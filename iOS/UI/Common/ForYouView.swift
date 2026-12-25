@@ -22,59 +22,49 @@ struct ForYouView: View {
     @State private var showAccount = false
     @State private var preview: Pick?
 
+    @State private var page = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let ticker = Timer.publish(every: 6, on: .main, in: .common).autoconnect()
+    private let gold = Color(red: 0.91, green: 0.72, blue: 0.29)
+    private let navy = Color(red: 0.05, green: 0.08, blue: 0.18)
+
+    private var visible: [Shelf] { shelves.filter { !$0.items.isEmpty } }
+
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 if failed {
-                    Text("Couldn’t load your picks.")
-                    Button("Retry") { Task { await load() } }
-                }
-                if loading { ProgressView().frame(maxWidth: .infinity) }
-                if let top = shelves.first?.items.prefix(5), !top.isEmpty {
-                    TabView {
-                        ForEach(Array(top)) { pick in
-                            Button { preview = pick } label: { cover(pick).overlay(banner(pick), alignment: .bottom) }
-                                .buttonStyle(.plain)
-                        }
+                    VStack(spacing: 16) {
+                        Text("Couldn’t load your picks.")
+                        Button("Retry") { Task { await load() } }.buttonStyle(.borderedProminent)
                     }
-                    .tabViewStyle(.page)
-                    .frame(maxWidth: 600)
-                    .frame(height: 420)
                     .frame(maxWidth: .infinity)
+                    .padding(32)
                 }
-                ForEach(shelves, id: \.name) { shelf in
-                    Text(shelf.name).font(.title2.bold())
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, pick in
-                                HStack(alignment: .bottom, spacing: 2) {
-                                    if shelf.name == shelves.first?.name && index < 10 {
-                                        Text("\(index + 1)").font(.system(size: 56, weight: .heavy))
-                                    }
-                                    card(pick)
-                                }
-                            }
-                        }
-                    }
+                if loading && shelves.isEmpty { skeleton }
+                if let top = visible.first {
+                    billboard(Array(top.items.prefix(5)))
+                }
+                ForEach(Array(visible.enumerated()), id: \.element.name) { index, shelf in
+                    row(shelf, ranked: index == 0)
                 }
             }
-            .padding()
+            .padding(.bottom, 24)
             .frame(maxWidth: 1000)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(red: 0.05, green: 0.08, blue: 0.18).ignoresSafeArea())
+        .background(navy.ignoresSafeArea())
         .foregroundColor(.white)
-        .accentColor(Color(red: 0.91, green: 0.72, blue: 0.29))
+        .accentColor(gold)
         .navigationTitle("For You")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             NavigationLink(destination: RecomExploreView(onSelect: onSelect)) { Image(systemName: "magnifyingglass") }
             NavigationLink(destination: CloudLibraryView(onSelect: onSelect)) { Image(systemName: "icloud") }
             Button { showAccount = true } label: { Image(systemName: "person.crop.circle") }
         }
         .sheet(isPresented: $showAccount, onDismiss: { Task { await load() } }) { RecomAccountView() }
-        .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {
-            if let preview { sheet(preview) }
-        }
+        .sheet(item: $preview) { sheet($0) }
         .onAppear {
             if !UserDefaults.standard.bool(forKey: "recom.welcomed") {
                 UserDefaults.standard.set(true, forKey: "recom.welcomed")
@@ -84,44 +74,132 @@ struct ForYouView: View {
         .task { if shelves.isEmpty { await load() } }
     }
 
-    private func card(_ pick: Pick) -> some View {
-        Button { preview = pick } label: {
-            VStack(alignment: .leading) {
-                cover(pick)
-                .frame(width: 130, height: 190)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                Text(pick.title).font(.caption).lineLimit(2)
+    private func billboard(_ picks: [Pick]) -> some View {
+        VStack(spacing: 12) {
+            TabView(selection: $page) {
+                ForEach(Array(picks.enumerated()), id: \.element.id) { index, pick in
+                    Button { select(pick) } label: {
+                        cover(pick)
+                            .scaleEffect(page == index && !reduceMotion ? 1.08 : 1)
+                            .animation(.linear(duration: 6.5), value: page)
+                            .clipped()
+                            .overlay(LinearGradient(
+                                stops: [.init(color: .clear, location: 0.45), .init(color: navy, location: 1)],
+                                startPoint: .top, endPoint: .bottom))
+                            .overlay(VStack(alignment: .leading, spacing: 6) {
+                                Text("Top pick for you").font(.subheadline.weight(.semibold)).foregroundColor(gold)
+                                Text(pick.title).font(.title.bold()).lineLimit(2).multilineTextAlignment(.leading)
+                            }.padding(20), alignment: .bottomLeading)
+                    }
+                    .buttonStyle(PressStyle())
+                    .tag(index)
+                }
             }
-            .frame(width: 130)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: min(UIScreen.main.bounds.height * 0.66, 620))
+            HStack(spacing: 6) {
+                ForEach(picks.indices, id: \.self) { index in
+                    Capsule().fill(gold.opacity(index == page ? 1 : 0.35))
+                        .frame(width: index == page ? 20 : 6, height: 6)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .animation(.spring(), value: page)
         }
-        .buttonStyle(.plain)
+        .onReceive(ticker) { _ in
+            guard !reduceMotion, preview == nil, !showAccount, picks.count > 1 else { return }
+            withAnimation(.easeInOut(duration: 0.7)) { page = (page + 1) % picks.count }
+        }
+    }
+
+    private func row(_ shelf: Shelf, ranked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(shelf.name).font(.title3.weight(.semibold)).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 13) {
+                    ForEach(Array(shelf.items.prefix(ranked ? 10 : shelf.items.count).enumerated()), id: \.element.id) { index, pick in
+                        HStack(alignment: .bottom, spacing: 2) {
+                            if ranked {
+                                Text("\(index + 1)").font(.system(size: 80, weight: .black)).foregroundColor(gold)
+                            }
+                            card(pick)
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+            }
+        }
+        .padding(.top, 24)
+    }
+
+    private var skeleton: some View {
+        VStack(spacing: 24) {
+            RoundedRectangle(cornerRadius: 24).frame(height: 420)
+            HStack(spacing: 13) {
+                ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 14).aspectRatio(2 / 3, contentMode: .fit) }
+            }
+        }
+        .foregroundColor(Color.white.opacity(0.08))
+        .padding(.horizontal, 20)
+    }
+
+    private func card(_ pick: Pick) -> some View {
+        Button { select(pick) } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                cover(pick)
+                    .frame(width: 118, height: 177)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                Text(pick.title + "\n").font(.caption).lineLimit(2).multilineTextAlignment(.leading)
+            }
+            .frame(width: 118)
+        }
+        .buttonStyle(PressStyle())
     }
 
     private func cover(_ pick: Pick) -> some View {
-        AsyncImage(url: URL(string: pick.cover)) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Color.secondary.opacity(0.2)
-        }
+        Color.white.opacity(0.08)
+            .overlay(AsyncImage(url: URL(string: pick.cover)) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                Color.clear
+            })
+            .clipped()
+            .contentShape(Rectangle())
     }
 
-    private func banner(_ pick: Pick) -> some View {
-        Text(pick.title).font(.title2.bold()).foregroundColor(.white)
-            .frame(maxWidth: .infinity).padding(.vertical, 40).background(Color.black.opacity(0.6))
+    private func select(_ pick: Pick) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        preview = pick
     }
 
     private func sheet(_ pick: Pick) -> some View {
-        VStack(spacing: 16) {
-            cover(pick).frame(width: 200, height: 290).clipShape(RoundedRectangle(cornerRadius: 16))
-            Text(pick.title).font(.title2.bold()).multilineTextAlignment(.center)
-            Button("Find on my sources") {
-                preview = nil
-                onSelect(pick.title)
+        ScrollView {
+            VStack(spacing: 20) {
+                HStack(alignment: .top, spacing: 16) {
+                    cover(pick).frame(width: 112, height: 168).clipShape(RoundedRectangle(cornerRadius: 14))
+                    Text(pick.title).font(.title2.bold())
+                    Spacer(minLength: 0)
+                }
+                Button {
+                    preview = nil
+                    onSelect(pick.title)
+                } label: {
+                    Text("Find on my sources").font(.headline).frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.borderedProminent)
+                RecomRatingView(title: pick.title)
+                Button("Close") { preview = nil }
             }
-            RecomRatingView(title: pick.title)
-            Button("Close") { preview = nil }
+            .padding(20)
         }
-        .padding()
+    }
+
+    private struct PressStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .scaleEffect(configuration.isPressed ? 0.95 : 1)
+                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+        }
     }
 
     @MainActor
