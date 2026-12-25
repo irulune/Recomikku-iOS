@@ -97,6 +97,7 @@ struct RecomAccountView: View {
         NavigationView {
             Form {
                 if RecomAccount.signedIn {
+                    NavigationLink("Choose genres", destination: RecomTasteView())
                     Button("Sign out") {
                         RecomAccount.signOut()
                         presentation.wrappedValue.dismiss()
@@ -222,5 +223,72 @@ struct RecomRatingView: View {
                 }
             }
         }
+    }
+}
+
+extension RecomAccount {
+    /// Replaces the genres chosen on Recom. Art styles and tropes are left as they are.
+    static func saveGenres(_ genres: Set<String>) async throws {
+        guard
+            await cookie() != nil,
+            let data = session,
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let token = json["access_token"] as? String,
+            let id = (json["user"] as? [String: Any])?["id"] as? String
+        else { throw URLError(.userAuthenticationRequired) }
+        func send(_ method: String, _ path: String, _ body: Any? = nil) async throws {
+            var request = URLRequest(url: URL(string: supabase + "/rest/v1/" + path)!)
+            request.httpMethod = method
+            request.setValue(key, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("resolution=merge-duplicates", forHTTPHeaderField: "Prefer")
+            if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+            let (_, response) = try await URLSession.shared.data(for: request)
+            guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
+                throw URLError(.badServerResponse)
+            }
+        }
+        try await send("DELETE", "user_genres?user_id=eq.\(id)")
+        try await send("POST", "user_genres", genres.map { ["user_id": id, "genre": $0] })
+        try await send("POST", "user_preferences?on_conflict=user_id", ["user_id": id, "onboarding_completed": true] as [String: Any])
+    }
+}
+
+struct RecomTasteView: View {
+    private let genres = [
+        "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery",
+        "Psychological", "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"
+    ]
+    @State private var chosen: Set<String> = []
+    @State private var status: String?
+
+    var body: some View {
+        List {
+            ForEach(genres, id: \.self) { genre in
+                Button {
+                    chosen.formSymmetricDifference([genre])
+                } label: {
+                    HStack {
+                        Text(genre)
+                        Spacer()
+                        if chosen.contains(genre) { Image(systemName: "checkmark") }
+                    }
+                }
+            }
+            Button("Save (replaces your Recom genres)") {
+                Task { @MainActor in
+                    do {
+                        try await RecomAccount.saveGenres(chosen)
+                        status = "Saved"
+                    } catch {
+                        status = error.localizedDescription
+                    }
+                }
+            }
+            .disabled(chosen.isEmpty)
+            if let status { Text(status) }
+        }
+        .navigationTitle("Your taste")
     }
 }
