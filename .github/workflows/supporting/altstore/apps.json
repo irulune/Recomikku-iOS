@@ -1,11 +1,11 @@
 {
-  "name": "TachiyomiAZ iOS",
+  "name": "Recomikku iOS",
   "identifier": "app.tachiyomiaz.altstore",
-  "sourceURL": "https://raw.githubusercontent.com/az4521/TachiyomiAZiOS/refs/heads/altstore/apps.json",
+  "sourceURL": "https://raw.githubusercontent.com/irulune/Recomikku-iOS/refs/heads/altstore/apps.json",
   "subtitle": "Tachiyomi extension compatibility for iPhone and iPad",
   "description": "A sideload-focused manga reader for iOS and iPadOS with user-provided Tachiyomi and TachiyomiX extension repositories.",
-  "iconURL": "https://raw.githubusercontent.com/az4521/TachiyomiAZiOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
-  "website": "https://github.com/az4521/TachiyomiAZiOS",
+  "iconURL": "https://raw.githubusercontent.com/irulune/Recomikku-iOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
+  "website": "https://github.com/irulune/Recomikku-iOS",
   "tintColor": "54759e",
   "nsfw": false,
   "featuredApps": [
@@ -13,12 +13,12 @@
   ],
   "apps": [
     {
-      "name": "TachiyomiAZ",
+      "name": "Recomikku",
       "bundleIdentifier": "app.tachiyomiaz.TachiyomiAZ",
       "developerName": "az4521",
       "subtitle": "A Tachiyomi-compatible manga reader for iOS",
       "localizedDescription": "Browse and read manga using repositories and extensions supplied by the user. Includes library management, downloads, tracking, source filters, and Mihon-compatible backups.",
-      "iconURL": "https://raw.githubusercontent.com/az4521/TachiyomiAZiOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
+      "iconURL": "https://raw.githubusercontent.com/irulune/Recomikku-iOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
       "tintColor": "54759e",
       "category": "entertainment",
       "appPermissions": {
@@ -31,9 +31,9 @@
           "com.apple.developer.user-fonts"
         ],
         "privacy": {
-          "NSFaceIDUsageDescription": "TachiyomiAZ uses Face ID for user-configured library locking.",
-          "NSPhotoLibraryUsageDescription": "TachiyomiAZ needs permission to save pages to your photo library.",
-          "NSLocalNetworkUsageDescription": "TachiyomiAZ needs permission to connect to local Komga and Kavita servers."
+          "NSFaceIDUsageDescription": "Recomikku uses Face ID for user-configured library locking.",
+          "NSPhotoLibraryUsageDescription": "Recomikku needs permission to save pages to your photo library.",
+          "NSLocalNetworkUsageDescription": "Recomikku needs permission to connect to local Komga and Kavita servers."
         }
       },
       "versions": []
