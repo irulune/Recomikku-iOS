@@ -261,6 +261,7 @@
 		FB4C09D729B01AD2009E0761 /* ReaderWebtoonPageNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB4C09D629B01AD2009E0761 /* ReaderWebtoonPageNode.swift */; };
 		FB4E57992E3529C0006EF27C /* TabBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB4E57982E3529BD006EF27C /* TabBarController.swift */; };
 		AB0000000000000000000002 /* ForYouView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000001 /* ForYouView.swift */; };
+		AB0000000000000000000004 /* RecomAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000003 /* RecomAccount.swift */; };
 		FB4E579B2E352CAB006EF27C /* UIKeyModifierFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB4E579A2E352CAA006EF27C /* UIKeyModifierFlags.swift */; };
 		FB4EB4FF28AA959C00FDEA4A /* CoreDataManager+Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB4EB4FE28AA959C00FDEA4A /* CoreDataManager+Track.swift */; };
 		FB4EB50028AA959C00FDEA4A /* CoreDataManager+Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB4EB4FE28AA959C00FDEA4A /* CoreDataManager+Track.swift */; };
@@ -825,6 +826,7 @@
 		FB4C09D929B03DE1009E0761 /* VerticalContentOffsetPreservingLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerticalContentOffsetPreservingLayout.swift; sourceTree = "<group>"; };
 		FB4E57982E3529BD006EF27C /* TabBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBarController.swift; sourceTree = "<group>"; };
 		AB0000000000000000000001 /* ForYouView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForYouView.swift; sourceTree = "<group>"; };
+		AB0000000000000000000003 /* RecomAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecomAccount.swift; sourceTree = "<group>"; };
 		FB4E579A2E352CAA006EF27C /* UIKeyModifierFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIKeyModifierFlags.swift; sourceTree = "<group>"; };
 		FB4EB4FE28AA959C00FDEA4A /* CoreDataManager+Track.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CoreDataManager+Track.swift"; sourceTree = "<group>"; };
 		FB4EBFC12E450FC800D83F9A /* ClearFieldButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClearFieldButton.swift; sourceTree = "<group>"; };
@@ -1218,6 +1220,7 @@
 				FB9A48412968943400FFC414 /* SwiftUINavigationViewController.swift */,
 				FB4E57982E3529BD006EF27C /* TabBarController.swift */,
 				AB0000000000000000000001 /* ForYouView.swift */,
+				AB0000000000000000000003 /* RecomAccount.swift */,
 				FB0051412FB970FD004B4A6F /* SafariView.swift */,
 			);
 			path = Common;
@@ -2756,6 +2759,7 @@
 				FB034E982EAAFA850072EEEB /* KavitaTracker.swift in Sources */,
 				FB4E57992E3529C0006EF27C /* TabBarController.swift in Sources */,
 				AB0000000000000000000002 /* ForYouView.swift in Sources */,
+				AB0000000000000000000004 /* RecomAccount.swift in Sources */,
 				FB67EE6627F4D7BF00C468EA /* WasmGlobalStore.swift in Sources */,
 				FBE7A58F2DE1214F00CA5B60 /* ExternalSourceTableCell.swift in Sources */,
 				FB2BE5E229527A6100FAD8A7 /* ZoomableScrollView.swift in Sources */,

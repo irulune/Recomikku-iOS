@@ -17,6 +17,7 @@ struct ForYouView: View {
     @State private var shelves: [Shelf] = []
     @State private var loading = false
     @State private var failed = false
+    @State private var showAccount = false
 
     var body: some View {
         ScrollView {
@@ -38,6 +39,10 @@ struct ForYouView: View {
             .padding()
         }
         .navigationTitle("For You")
+        .toolbar {
+            Button { showAccount = true } label: { Image(systemName: "person.crop.circle") }
+        }
+        .sheet(isPresented: $showAccount, onDismiss: { Task { await load() } }) { RecomAccountView() }
         .task { if shelves.isEmpty { await load() } }
     }
 
@@ -69,6 +74,9 @@ struct ForYouView: View {
             var request = URLRequest(url: URL(string: "https://getrecom.vercel.app/api/for-you")!)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            if let cookie = await RecomAccount.cookie() {
+                request.setValue(cookie, forHTTPHeaderField: "Cookie")
+            }
             let body: [String: Any] = ["ids": [Int](), "genres": library.flatMap { $0.tags ?? [] }]
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             let (data, response) = try await URLSession.shared.data(for: request)
