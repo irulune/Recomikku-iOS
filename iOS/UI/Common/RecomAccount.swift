@@ -163,3 +163,30 @@ extension RecomAccount {
         _ = try? await URLSession.shared.data(for: request)
     }
 }
+
+struct CloudTitle: Decodable {
+    struct Info: Decodable {
+        struct Metadata: Decodable { let cover: String? }
+        let title: String
+        let metadata: Metadata?
+    }
+    let status: String
+    let manga: Info
+}
+
+extension RecomAccount {
+    static func library() async throws -> [CloudTitle] {
+        guard
+            await cookie() != nil,
+            let data = session,
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let token = json["access_token"] as? String
+        else { return [] }
+        let path = "/rest/v1/user_library?select=status,manga(title,metadata)&order=updated_at.desc&limit=1000"
+        var request = URLRequest(url: URL(string: supabase + path)!)
+        request.setValue(key, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (body, _) = try await URLSession.shared.data(for: request)
+        return try JSONDecoder().decode([CloudTitle].self, from: body)
+    }
+}

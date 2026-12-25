@@ -40,6 +40,7 @@ struct ForYouView: View {
         }
         .navigationTitle("For You")
         .toolbar {
+            NavigationLink(destination: CloudLibraryView(onSelect: onSelect)) { Image(systemName: "icloud") }
             Button { showAccount = true } label: { Image(systemName: "person.crop.circle") }
         }
         .sheet(isPresented: $showAccount, onDismiss: { Task { await load() } }) { RecomAccountView() }
@@ -86,6 +87,35 @@ struct ForYouView: View {
             }
         } catch {
             failed = true
+        }
+    }
+}
+
+struct CloudLibraryView: View {
+    let onSelect: (String) -> Void
+    @State private var titles: [CloudTitle] = []
+    @State private var message = "Loading…"
+
+    var body: some View {
+        List {
+            if titles.isEmpty { Text(message) }
+            ForEach(Array(titles.enumerated()), id: \.offset) { _, item in
+                Button { onSelect(item.manga.title) } label: {
+                    VStack(alignment: .leading) {
+                        Text(item.manga.title)
+                        Text(item.status).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Cloud library")
+        .task {
+            do {
+                titles = try await RecomAccount.library()
+                message = "Nothing here. Sign in from For You to see your library."
+            } catch {
+                message = error.localizedDescription
+            }
         }
     }
 }
