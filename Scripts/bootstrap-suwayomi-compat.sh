@@ -64,6 +64,33 @@ then
     exit 1
 fi
 
+# The published android-jar stub library was rebuilt from newer Suwayomi sources
+# and no longer matches the pinned commit. Generate it from the pinned checkout
+# with upstream's own script, and depend on that file instead.
+stub_jar="$checkout_root/AndroidCompat/lib/android-jar-1.0.0.jar"
+for attempt in 1 2 3 4 5; do
+    rm -rf "$checkout_root/AndroidCompat/lib"
+    mkdir -p "$checkout_root/AndroidCompat/lib"
+    (cd "$checkout_root" && bash AndroidCompat/getAndroid.sh >/dev/null) || true
+    # A rate-limited download leaves a tiny error page instead of a jar.
+    if unzip -tqq "$checkout_root/AndroidCompat/lib/android.jar" >/dev/null 2>&1; then
+        mv "$checkout_root/AndroidCompat/lib/android.jar" "$stub_jar"
+        break
+    fi
+    sleep $((attempt * 20))
+done
+if [[ ! -f "$stub_jar" ]]; then
+    echo "Could not generate the Android stub library." >&2
+    exit 1
+fi
+stub_dependency='files(rootProject.file("AndroidCompat/lib/android-jar-1.0.0.jar"))'
+git -C "$checkout_root" grep -l 'libs\.android\.stubs' -- '*.gradle.kts' |
+    while read -r gradle_file; do
+        sed -i.bak "s|libs\.android\.stubs|$stub_dependency|g" \
+            "$checkout_root/$gradle_file"
+        rm "$checkout_root/$gradle_file.bak"
+    done
+
 rm -rf "$runtime_root"
 mkdir -p "$runtime_root"
 
