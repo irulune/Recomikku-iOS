@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 /// Recom sign-in. The session is kept in the Keychain and sent to the site as its auth cookie.
 enum RecomAccount {
@@ -110,6 +111,9 @@ struct RecomAccountView: View {
                     Button(creating ? "Create account" : "Sign in") { Task { await submit() } }
                         .disabled(busy)
                     Button(creating ? "I have an account" : "Sign up") { creating.toggle() }
+                    NavigationLink("Continue with AniList") {
+                        RecomWebLogin { presentation.wrappedValue.dismiss() }
+                    }
                     if let message { Text(message) }
                 }
             }
@@ -365,5 +369,69 @@ struct RecomSyncButton: View {
             }
         }
         .disabled(busy)
+    }
+}
+
+/// AniList sign-in runs on the Recom site. The session cookie it sets is then kept like an email session.
+struct RecomWebLogin: UIViewRepresentable {
+    let onSignedIn: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onSignedIn) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        view.load(URLRequest(url: URL(string: "https://getrecom.vercel.app/auth/anilist")!))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        private let onSignedIn: () -> Void
+        private var done = false
+
+        init(_ onSignedIn: @escaping () -> Void) { self.onSignedIn = onSignedIn }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.configuration.websiteDataStore.httpCookieStore.getAllCookies { cookies in
+                guard !self.done, RecomAccount.adopt(cookies) else { return }
+                self.done = true
+                self.onSignedIn()
+            }
+        }
+    }
+}
+
+extension RecomAccount {
+    static func adopt(_ cookies: [HTTPCookie]) -> Bool {
+        let name = "sb-tctufwyzazypjzwwioip-auth-token"
+        var values: [String: String] = [:]
+        for cookie in cookies where cookie.domain.hasSuffix("getrecom.vercel.app") { values[cookie.name] = cookie.value }
+        var raw = values[name] ?? ""
+        var index = 0
+        while values[name] == nil, let part = values["\(name).\(index)"] {
+            raw += part
+            index += 1
+        }
+        let data: Data?
+        if raw.hasPrefix("base64-") {
+            var text = String(raw.dropFirst(7))
+                .replacingOccurrences(of: "-", with: "+")
+                .replacingOccurrences(of: "_", with: "/")
+            text += String(repeating: "=", count: (4 - text.count % 4) % 4)
+            data = Data(base64Encoded: text)
+        } else {
+            data = raw.removingPercentEncoding?.data(using: .utf8)
+        }
+        guard
+            let data,
+            let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+            json["access_token"] != nil
+        else { return false }
+        save(data)
+        return true
     }
 }
