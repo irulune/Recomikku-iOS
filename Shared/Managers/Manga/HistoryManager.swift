@@ -39,6 +39,9 @@ extension HistoryManager {
             }
         }
         NotificationCenter.default.post(name: .historySet, object: (chapter, progress))
+        #if os(iOS)
+        await RecomSyncQueue.shared.schedule(sourceId: identifier.sourceKey, mangaId: identifier.mangaKey)
+        #endif
         if !completed {
             Task {
                 // update page trackers with progress
@@ -81,7 +84,7 @@ extension HistoryManager {
         skipTracker: Tracker? = nil
     ) async {
         #if os(iOS)
-        Task { await RecomAccount.sync(sourceId: sourceId, mangaId: mangaId, chapters: chapters) }
+        Task { await RecomSyncQueue.shared.schedule(sourceId: sourceId, mangaId: mangaId) }
         #endif
         // mark each manga as read
         let success = await CoreDataManager.shared.container.performBackgroundTask { context in

@@ -137,24 +137,37 @@ struct RecomAccountView: View {
 }
 
 extension RecomAccount {
-    /// Sends finished chapters to the Recom library. Incognito reading is not sent.
-    static func sync(sourceId: String, mangaId: String, chapters: [AidokuRunner.Chapter]) async {
-        let numbers = chapters.compactMap { $0.chapterNumber.map(Double.init) }.filter { $0 >= 0 }
-        guard
-            !UserDefaults.standard.bool(forKey: "General.incognitoMode"),
-            let latest = numbers.max(),
-            let cookie = await cookie()
-        else { return }
-        let title = await CoreDataManager.shared.container.performBackgroundTask { context in
-            CoreDataManager.shared.getManga(sourceId: sourceId, mangaId: mangaId, context: context)?.title
+    /// Sends one title’s reading history to Recom. Incognito reading is not sent.
+    static func sync(sourceId: String, mangaId: String) async {
+        guard !UserDefaults.standard.bool(forKey: "General.incognitoMode"), let cookie = await cookie() else { return }
+        let item: [String: Any]? = await CoreDataManager.shared.container.performBackgroundTask { context in
+            guard let manga = CoreDataManager.shared.getManga(sourceId: sourceId, mangaId: mangaId, context: context)?.toManga()
+            else { return nil }
+            let history = CoreDataManager.shared.getHistoryForManga(sourceId: sourceId, mangaId: mangaId, context: context)
+            var states: [Double: (finished: Bool, page: Int)] = [:]
+            for entry in history {
+                guard let number = entry.chapter?.chapter?.doubleValue, number >= 0 else { continue }
+                let finished = entry.completed || states[number]?.finished == true
+                let page = max(Int(entry.progress), states[number]?.page ?? 0)
+                if finished || page > 0 { states[number] = (finished, page) }
+            }
+            guard !states.isEmpty else { return nil }
+            let latest = states.filter { $0.value.finished }.keys.max() ?? 0
+            let request = ChapterObject.fetchRequest()
+            request.predicate = NSPredicate(format: "sourceId == %@ AND mangaId == %@", sourceId, mangaId)
+            let last = ((try? context.fetch(request)) ?? [])
+                .compactMap { ($0 as? ChapterObject)?.chapter?.doubleValue }
+                .max() ?? latest
+            return [
+                "title": manga.title,
+                "chapter": Int(latest),
+                "done": manga.status == .completed && latest > 0 && latest >= last,
+                "chapters": states.map {
+                    ["number": $0.key, "finished": $0.value.finished, "page": $0.value.finished ? 0 : $0.value.page] as [String: Any]
+                }
+            ]
         }
-        guard let title else { return }
-        let item: [String: Any] = [
-            "title": title,
-            "chapter": Int(latest),
-            "done": false,
-            "chapters": numbers.map { ["number": $0, "finished": true, "page": 0] as [String: Any] }
-        ]
+        guard let item else { return }
         var request = URLRequest(url: URL(string: "https://getrecom.vercel.app/api/sync")!)
         request.httpMethod = "POST"
         request.setValue("1", forHTTPHeaderField: "X-Recomikku")
@@ -162,6 +175,21 @@ extension RecomAccount {
         request.setValue(cookie, forHTTPHeaderField: "Cookie")
         request.httpBody = try? JSONSerialization.data(withJSONObject: ["items": [item]])
         _ = try? await URLSession.shared.data(for: request)
+    }
+}
+
+/// Waits for page turns to settle before syncing.
+actor RecomSyncQueue {
+    static let shared = RecomSyncQueue()
+    private var pending: [String: Task<Void, Never>] = [:]
+
+    func schedule(sourceId: String, mangaId: String) {
+        let id = sourceId + "\n" + mangaId
+        pending[id]?.cancel()
+        pending[id] = Task {
+            do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+            await RecomAccount.sync(sourceId: sourceId, mangaId: mangaId)
+        }
     }
 }
 
