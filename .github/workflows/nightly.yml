@@ -350,6 +350,7 @@ jobs:
   publish-altstore-source:
     name: Publish AltStore source
     needs: build-ipa
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
