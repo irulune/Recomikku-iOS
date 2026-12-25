@@ -468,3 +468,25 @@ extension RecomAccount {
         return true
     }
 }
+
+extension RecomAccount {
+    /// Adds cloud titles to the app library when an installed source has an exact title match.
+    @MainActor
+    static func importLibrary(progress: (String) -> Void) async throws {
+        let cloud = try await library().map { $0.manga.title }
+        var owned = Set(CoreDataManager.shared.getLibraryManga().compactMap { $0.manga?.toManga().title.lowercased() })
+        var added = 0
+        for (index, title) in cloud.enumerated() where !owned.contains(title.lowercased()) {
+            progress("Searching \(index + 1) of \(cloud.count)…")
+            for source in SourceManager.shared.sources {
+                let result = try? await source.getSearchMangaList(query: title, page: 1, filters: [])
+                guard let match = result?.entries.first(where: { $0.title.lowercased() == title.lowercased() }) else { continue }
+                await MangaManager.shared.addToLibrary(manga: match, fetchMangaDetails: true)
+                owned.insert(title.lowercased())
+                added += 1
+                break
+            }
+        }
+        progress("Added \(added) titles")
+    }
+}

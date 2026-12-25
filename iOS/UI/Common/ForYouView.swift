@@ -153,10 +153,26 @@ struct CloudLibraryView: View {
     let onSelect: (String) -> Void
     @State private var titles: [CloudTitle] = []
     @State private var message = "Loading…"
+    @State private var importStatus = "Sync to app"
+    @State private var importing = false
 
     var body: some View {
         List {
             if titles.isEmpty { Text(message) }
+            if !titles.isEmpty {
+                Button(importStatus) {
+                    Task { @MainActor in
+                        importing = true
+                        do {
+                            try await RecomAccount.importLibrary { importStatus = $0 }
+                        } catch {
+                            importStatus = error.localizedDescription
+                        }
+                        importing = false
+                    }
+                }
+                .disabled(importing)
+            }
             ForEach(Array(titles.enumerated()), id: \.offset) { _, item in
                 Button { onSelect(item.manga.title) } label: {
                     VStack(alignment: .leading) {
