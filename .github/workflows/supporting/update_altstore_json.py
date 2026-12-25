@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-REPOSITORY = "az4521/TachiyomiAZiOS"
+REPOSITORY = "irulune/Recomikku-iOS"
 DEFAULT_JSON = Path(".github/workflows/supporting/altstore/apps.json")
 
 
@@ -21,7 +21,7 @@ def github_request(url):
         url,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": "TachiyomiAZ-AltStore-Source",
+            "User-Agent": "Recomikku-AltStore-Source",
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
@@ -70,7 +70,7 @@ def release_description(text):
     text = re.sub(r"<[^>]+>", "", text or "")
     text = re.sub(r"^#{1,6}\s*", "", text, flags=re.MULTILINE)
     text = text.replace("**", "").replace("`", '"').strip()
-    return text or "Automated build from the latest TachiyomiAZ iOS source."
+    return text or "Automated build from the latest Recomikku iOS source."
 
 
 def parse_date(value):
@@ -112,7 +112,7 @@ def update_source(json_path, ipa_data, download_url, date, description):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate the TachiyomiAZ AltStore source")
+    parser = argparse.ArgumentParser(description="Generate the Recomikku AltStore source")
     parser.add_argument("--json", type=Path, default=DEFAULT_JSON)
     parser.add_argument("--tag", default="nightly")
     parser.add_argument("--ipa", type=Path)

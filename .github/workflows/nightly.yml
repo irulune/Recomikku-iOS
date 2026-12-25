@@ -247,7 +247,7 @@ jobs:
         run: |
           sha_short="${GITHUB_SHA:0:7}"
           echo "sha_short=$sha_short" >> "$GITHUB_OUTPUT"
-          echo "ipa_name=TachiyomiAZ-iOS-$sha_short.ipa" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=Recomikku-iOS-$sha_short.ipa" >> "$GITHUB_OUTPUT"
 
       - name: Archive iPhone app
         run: |
@@ -256,7 +256,7 @@ jobs:
             -scheme "Aidoku (iOS)" \
             -configuration Release \
             -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/TachiyomiAZ.xcarchive" \
+            -archivePath "$RUNNER_TEMP/Recomikku.xcarchive" \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -skipPackagePluginValidation \
             CODE_SIGN_IDENTITY= \
@@ -267,7 +267,7 @@ jobs:
 
       - name: Verify statically linked JVM exports
         run: |
-          app_binary="$RUNNER_TEMP/TachiyomiAZ.xcarchive/Products/Applications/Aidoku.app/Aidoku"
+          app_binary="$RUNNER_TEMP/Recomikku.xcarchive/Products/Applications/Aidoku.app/Aidoku"
           test -f "$app_binary"
           if ! xcrun nm -jU "$app_binary" | grep -Fx _tachiyomiaz_lookup_static_symbol >/dev/null; then
             echo "The archived app is missing the direct static JVM lookup." >&2
@@ -321,7 +321,7 @@ jobs:
         env:
           IPA_NAME: ${{ steps.metadata.outputs.ipa_name }}
         run: |
-          app_path="$RUNNER_TEMP/TachiyomiAZ.xcarchive/Products/Applications/Aidoku.app"
+          app_path="$RUNNER_TEMP/Recomikku.xcarchive/Products/Applications/Aidoku.app"
           package_dir="$RUNNER_TEMP/ipa-package"
           ipa_path="$RUNNER_TEMP/$IPA_NAME"
 
@@ -345,7 +345,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TachiyomiAZ-iOS-${{ steps.metadata.outputs.sha_short }}
+          name: Recomikku-iOS-${{ steps.metadata.outputs.sha_short }}
           path: |
             ${{ steps.package.outputs.ipa_path }}
             ${{ steps.package.outputs.checksum_path }}
@@ -379,7 +379,7 @@ jobs:
       - name: Download IPA artifact
         uses: actions/download-artifact@v4
         with:
-          pattern: TachiyomiAZ-iOS-*
+          pattern: Recomikku-iOS-*
           merge-multiple: true
           path: dist
 
@@ -388,31 +388,31 @@ jobs:
         run: |
           ipa_path="$(find dist -maxdepth 1 -type f -name '*.ipa' -print -quit)"
           test -n "$ipa_path"
-          mv "$ipa_path" dist/TachiyomiAZ-iOS.ipa
+          mv "$ipa_path" dist/Recomikku-iOS.ipa
           (
             cd dist
-            sha256sum TachiyomiAZ-iOS.ipa > TachiyomiAZ-iOS.ipa.sha256
+            sha256sum Recomikku-iOS.ipa > Recomikku-iOS.ipa.sha256
           )
-          echo "ipa_path=dist/TachiyomiAZ-iOS.ipa" >> "$GITHUB_OUTPUT"
+          echo "ipa_path=dist/Recomikku-iOS.ipa" >> "$GITHUB_OUTPUT"
 
       - name: Publish rolling nightly release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
-          name: TachiyomiAZ iOS Nightly
+          name: Recomikku iOS Nightly
           body: Automated build from the latest commit on the main branch.
           prerelease: true
           make_latest: false
           overwrite_files: true
           files: |
-            dist/TachiyomiAZ-iOS.ipa
-            dist/TachiyomiAZ-iOS.ipa.sha256
+            dist/Recomikku-iOS.ipa
+            dist/Recomikku-iOS.ipa.sha256
 
       - name: Generate AltStore source
         run: |
           python3 .github/workflows/supporting/update_altstore_json.py \
             --ipa "${{ steps.release.outputs.ipa_path }}" \
-            --download-url "https://github.com/${{ github.repository }}/releases/download/nightly/TachiyomiAZ-iOS.ipa" \
+            --download-url "https://github.com/${{ github.repository }}/releases/download/nightly/Recomikku-iOS.ipa" \
             --date "${{ github.event.head_commit.timestamp }}" \
             --description "Automated build of commit ${{ github.sha }} from the main branch."
 
@@ -426,5 +426,5 @@ jobs:
           folder: .github/workflows/supporting/altstore
           git-config-name: github-actions[bot]
           git-config-email: github-actions[bot]@users.noreply.github.com
-          commit-message: Update TachiyomiAZ AltStore source
+          commit-message: Update Recomikku AltStore source
           single-commit: true
