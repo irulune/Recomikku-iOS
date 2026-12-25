@@ -182,6 +182,7 @@ struct CloudLibraryView: View {
                 }
             }
         }
+        .frame(maxWidth: 800)
         .navigationTitle("Cloud library")
         .task {
             do {
@@ -248,6 +249,7 @@ struct RecomExploreView: View {
             }
             if more { Button("Load more") { Task { await search(next: true) } } }
         }
+        .frame(maxWidth: 800)
         .navigationTitle("Explore")
     }
 

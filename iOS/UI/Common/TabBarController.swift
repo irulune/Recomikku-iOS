@@ -152,6 +152,11 @@ class TabBarController: UITabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .dark
+        let navy = UIColor(red: 0.05, green: 0.08, blue: 0.18, alpha: 1)
+        UITableView.appearance().backgroundColor = navy
+        UICollectionView.appearance().backgroundColor = navy
+        UINavigationBar.appearance().barTintColor = navy
+        UITabBar.appearance().barTintColor = navy
         view.tintColor = UIColor(red: 0.91, green: 0.72, blue: 0.29, alpha: 1)
 
         let libraryViewController = NavigationController(rootViewController: LibraryViewController())
