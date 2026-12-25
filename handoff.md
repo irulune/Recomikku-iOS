@@ -10,16 +10,16 @@ PR #2, branch `recom-for-you`. Android reference: irulune/recomikku, `app/src/ma
 4. “port the rest. by the way before that actually, create handoff.md with prompts and missing features”
 
 ## Done (not build-checked)
-Rebrand, For You (billboard, top shelf, preview, theme), Recom email sign-in, cloud library, finished-chapter sync, CI runner moved to macos-15.
+Rebrand, For You (billboard, top shelf, preview, theme), Recom email sign-in, cloud library, finished-chapter sync, 1–10 ratings in the preview, Explore button (opens source search), genre picker, centered iPad width on For You, CI runner moved to macos-15.
 
 ## Missing features
 - AniList sign-in
-- Ratings
-- Guided taste setup, storage and permission onboarding
-- Explore
+- Ratings: showing the saved score, rating from a library title, AniList id
+- Guided first-run onboarding; art styles, tropes and origins in the taste setup
+- Explore with Recom genre, origin and status filters
 - Page-level and series-completed sync, sync of the existing library, AniList ids in sync and picks
 - Adding cloud titles to the app library on an exact source match
-- Four-tab layout, iPad layouts, app-wide theme
+- Four-tab layout, iPad layouts beyond For You, app-wide theme
 - AltStore source for this fork (the README link still points to upstream)
 
 ## Prompts for the next session
