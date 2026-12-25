@@ -98,6 +98,7 @@ struct RecomAccountView: View {
             Form {
                 if RecomAccount.signedIn {
                     NavigationLink("Choose genres", destination: RecomTasteView())
+                    RecomSyncButton()
                     Button("Sign out") {
                         RecomAccount.signOut()
                         presentation.wrappedValue.dismiss()
@@ -335,5 +336,34 @@ extension RecomAccount {
         guard let (data, _) = try? await URLSession.shared.data(for: request) else { return 0 }
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         return json?["rating"] as? Int ?? 0
+    }
+}
+
+extension RecomAccount {
+    @MainActor
+    static func syncLibrary() async {
+        let ids = CoreDataManager.shared.getLibraryManga().compactMap { item in
+            item.manga.map { ($0.sourceId, $0.id) }
+        }
+        for (sourceId, mangaId) in ids {
+            await sync(sourceId: sourceId, mangaId: mangaId)
+        }
+    }
+}
+
+struct RecomSyncButton: View {
+    @State private var label = "Sync library to Recom"
+    @State private var busy = false
+
+    var body: some View {
+        Button(label) {
+            Task { @MainActor in
+                busy = true
+                await RecomAccount.syncLibrary()
+                label = "Sync finished"
+                busy = false
+            }
+        }
+        .disabled(busy)
     }
 }
