@@ -47,7 +47,7 @@ jobs:
         if: steps.runtime-cache.outputs.cache-matched-key == ''
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: "24"
 
       - name: Build runtime
@@ -130,7 +130,7 @@ jobs:
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: "21"
           cache: gradle
 
