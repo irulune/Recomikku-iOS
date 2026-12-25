@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 120
     env:
       XTOOL_VERSION: "2.0.0-beta.5"
-      SWIFT_VERSION: "6.4"
+      SWIFT_VERSION: "6.4.4"
       APPIMAGE_EXTRACT_AND_RUN: "1"
 
     steps:
