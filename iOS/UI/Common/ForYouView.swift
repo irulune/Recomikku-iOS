@@ -58,6 +58,9 @@ struct ForYouView: View {
             }
             .padding()
         }
+        .background(Color(red: 0.05, green: 0.08, blue: 0.18).ignoresSafeArea())
+        .foregroundColor(.white)
+        .accentColor(Color(red: 0.91, green: 0.72, blue: 0.29))
         .navigationTitle("For You")
         .toolbar {
             NavigationLink(destination: CloudLibraryView(onSelect: onSelect)) { Image(systemName: "icloud") }
