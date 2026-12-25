@@ -8,15 +8,113 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
-  group: iphone-ipa-intel-${{ github.ref }}
+  group: iphone-ipa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build-openjdk-runtime:
+    name: Build iOS 15 OpenJDK runtime
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Restore runtime cache
+        id: runtime-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            Vendor/OpenJDK/OpenJDK.xcframework
+            Vendor/OpenJDK/java_bundle-device
+            Vendor/OpenJDK/java_bundle-simulator
+            Vendor/OpenJDK/.ios-runtime
+          key: openjdk-mobile-ios15-${{ hashFiles('Scripts/build-openjdk-ios15.sh', 'Scripts/add-openjdk-static-lookup.sh', 'Scripts/patches/openjdk-mobile-ios-runtime.patch', 'iOS/JVM/OpenJDK.exports') }}
+
+      - name: Select Xcode
+        if: steps.runtime-cache.outputs.cache-matched-key == ''
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "16.4"
+
+      # The pinned OpenJDK Mobile revision was built upstream with JDK 24.
+      # A JDK 26 boot compiler exposes newer PreviewFeature metadata and makes
+      # the interim langtools build fail under its mandatory -Werror.
+      - name: Set up Java 24 boot JDK
+        if: steps.runtime-cache.outputs.cache-matched-key == ''
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "24"
+
+      - name: Build runtime
+        if: steps.runtime-cache.outputs.cache-matched-key == ''
+        run: |
+          brew install autoconf make
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          bash Scripts/build-openjdk-ios15.sh
+
+      - name: Verify direct static symbol lookup
+        if: steps.runtime-cache.outputs.cache-matched-key == ''
+        run: |
+          shopt -s nullglob
+          archives=(
+            Vendor/OpenJDK/OpenJDK.xcframework/ios-arm64/libdevice.a
+            Vendor/OpenJDK/OpenJDK.xcframework/ios-*-simulator/libsim.a
+          )
+          if (( ${#archives[@]} != 2 )); then
+            echo "Expected one device and one simulator OpenJDK archive; found ${#archives[@]}." >&2
+            find Vendor/OpenJDK/OpenJDK.xcframework -type f -name '*.a' -print >&2
+            exit 1
+          fi
+          for archive in "${archives[@]}"; do
+            defined_symbols="$(xcrun nm -gjU "$archive" | LC_ALL=C sort -u)"
+            missing_symbols=()
+            while IFS= read -r symbol; do
+              if [[ -n "$symbol" ]] && ! grep -Fx "$symbol" <<< "$defined_symbols" >/dev/null; then
+                missing_symbols+=("$symbol")
+              fi
+            done < iOS/JVM/OpenJDK.exports
+            if ! grep -Fx _tachiyomiaz_lookup_static_symbol <<< "$defined_symbols" >/dev/null; then
+              missing_symbols+=("_tachiyomiaz_lookup_static_symbol")
+            fi
+            if (( ${#missing_symbols[@]} > 0 )); then
+              echo "OpenJDK registry symbols missing from $archive:" >&2
+              printf '  %s\n' "${missing_symbols[@]}" >&2
+              exit 1
+            fi
+          done
+
+      - name: Save runtime cache
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Vendor/OpenJDK/OpenJDK.xcframework
+            Vendor/OpenJDK/java_bundle-device
+            Vendor/OpenJDK/java_bundle-simulator
+            Vendor/OpenJDK/.ios-runtime
+          key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
+
+      - name: Upload runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenJDK-iOS15
+          path: |
+            Vendor/OpenJDK/OpenJDK.xcframework
+            Vendor/OpenJDK/java_bundle-device
+            Vendor/OpenJDK/java_bundle-simulator
+            Vendor/OpenJDK/.ios-runtime
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
   build-ipa:
     name: Build unsigned IPA
+    needs: build-openjdk-runtime
     runs-on: macos-26-intel
     timeout-minutes: 90
 
@@ -39,15 +137,15 @@ jobs:
       - name: Verify external AidokuRunner is absent
         run: bash Scripts/check-no-external-aidokurunner.sh
 
-      # Built by run 51521080706. The artifact expires 2026-12-31.
-      - name: Download saved iOS 15 OpenJDK runtime
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 51521080706 --name OpenJDK-iOS15 --dir Vendor/OpenJDK
+      - name: Download iOS 15 OpenJDK runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: OpenJDK-iOS15
+          path: Vendor/OpenJDK
 
       - name: Restore JVM compatibility cache
         id: compatibility-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: Runtime/ExtensionHost/compat
           key: tachiyomiaz-suwayomi-${{ runner.os }}-${{ hashFiles('Scripts/bootstrap-suwayomi-compat.sh', 'Scripts/build-mobile-shims.sh', 'Scripts/gradle/copy-suwayomi-runtime.init.gradle', 'Scripts/patches/suwayomi-ios-runtime.patch', 'Runtime/MobileCompatShims/src/**') }}
@@ -70,6 +168,22 @@ jobs:
           bash Scripts/build-mobile-shims.sh
           bash Scripts/build-extension-host.sh --test
 
+      - name: Save JVM compatibility cache
+        if: steps.compatibility-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: Runtime/ExtensionHost/compat
+          key: ${{ steps.compatibility-cache.outputs.cache-primary-key }}
+
+      - name: Cache Swift packages and Xcode DerivedData
+        uses: irgaly/xcode-cache@v1
+        with:
+          key: xcode-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: xcode-cache-${{ runner.os }}-${{ runner.arch }}-
+          deriveddata-directory: ${{ runner.temp }}/DerivedData
+          swiftpm-cache-key: swiftpm-${{ runner.os }}-${{ hashFiles('Aidoku.xcodeproj/project.pbxproj', 'Packages/*/Package.swift') }}
+          swiftpm-cache-restore-keys: swiftpm-${{ runner.os }}-
+
       - name: Generate JVM export list
         run: bash Scripts/generate-openjdk-exports.sh
 
@@ -81,6 +195,7 @@ jobs:
               -scheme "Aidoku (iOS)" \
               -configuration Release \
               -destination "generic/platform=iOS" \
+              -derivedDataPath "$RUNNER_TEMP/DerivedData" \
               -showBuildSettings
           )"
           configuration_errors=()
