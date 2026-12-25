@@ -222,6 +222,10 @@ struct RecomRatingView: View {
                     }
                 }
             }
+            .task {
+                let saved = await RecomAccount.rating(title: title)
+                if saved > 0 { label = "Rated \(saved)/10" }
+            }
         }
     }
 }
@@ -290,5 +294,18 @@ struct RecomTasteView: View {
             if let status { Text(status) }
         }
         .navigationTitle("Your taste")
+    }
+}
+
+extension RecomAccount {
+    static func rating(title: String) async -> Int {
+        guard let cookie = await cookie() else { return 0 }
+        var url = URLComponents(string: "https://getrecom.vercel.app/api/rate")!
+        url.queryItems = [URLQueryItem(name: "title", value: title)]
+        var request = URLRequest(url: url.url!)
+        request.setValue(cookie, forHTTPHeaderField: "Cookie")
+        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return 0 }
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return json?["rating"] as? Int ?? 0
     }
 }
