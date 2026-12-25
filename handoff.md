@@ -11,13 +11,13 @@ PR #2, branch `recom-for-you`. Android reference: irulune/recomikku, `app/src/ma
 
 ## Done (not build-checked)
 Rebrand, For You (billboard, top shelf, preview, theme), Recom email sign-in, cloud library, finished-chapter sync, 1–10 ratings in the preview, Explore button (opens source search), genre picker, centered iPad width on For You, Explore with genre, origin and status filters, saved rating shown, dark theme with gold tint, CI runner moved to macos-15.
+Also: page-level and series-completed sync, manual library sync, Explore sort, covers and paging.
 
 ## Missing features
 - AniList sign-in
 - Ratings: rating from a library title, AniList id
 - Guided first-run onboarding; art styles, tropes and origins in the taste setup
-- Explore: sort options, covers, paging
-- Page-level and series-completed sync, sync of the existing library, AniList ids in sync and picks
+- AniList ids in sync and picks
 - Adding cloud titles to the app library on an exact source match
 - Four-tab layout, iPad layouts beyond For You, navy backgrounds outside For You
 - AltStore source for this fork (the README link still points to upstream)
