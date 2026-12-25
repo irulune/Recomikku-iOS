@@ -80,6 +80,9 @@ extension HistoryManager {
         date: Date = Date(),
         skipTracker: Tracker? = nil
     ) async {
+        #if os(iOS)
+        Task { await RecomAccount.sync(sourceId: sourceId, mangaId: mangaId, chapters: chapters) }
+        #endif
         // mark each manga as read
         let success = await CoreDataManager.shared.container.performBackgroundTask { context in
             // mark chapters as read

@@ -134,3 +134,32 @@ struct RecomAccountView: View {
         }
     }
 }
+
+extension RecomAccount {
+    /// Sends finished chapters to the Recom library. Incognito reading is not sent.
+    static func sync(sourceId: String, mangaId: String, chapters: [AidokuRunner.Chapter]) async {
+        let numbers = chapters.compactMap { $0.chapterNumber.map(Double.init) }.filter { $0 >= 0 }
+        guard
+            !UserDefaults.standard.bool(forKey: "General.incognitoMode"),
+            let latest = numbers.max(),
+            let cookie = await cookie()
+        else { return }
+        let title = await CoreDataManager.shared.container.performBackgroundTask { context in
+            CoreDataManager.shared.getManga(sourceId: sourceId, mangaId: mangaId, context: context)?.title
+        }
+        guard let title else { return }
+        let item: [String: Any] = [
+            "title": title,
+            "chapter": Int(latest),
+            "done": false,
+            "chapters": numbers.map { ["number": $0, "finished": true, "page": 0] as [String: Any] }
+        ]
+        var request = URLRequest(url: URL(string: "https://getrecom.vercel.app/api/sync")!)
+        request.httpMethod = "POST"
+        request.setValue("1", forHTTPHeaderField: "X-Recomikku")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(cookie, forHTTPHeaderField: "Cookie")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["items": [item]])
+        _ = try? await URLSession.shared.data(for: request)
+    }
+}
