@@ -57,6 +57,8 @@ struct ForYouView: View {
                 }
             }
             .padding()
+            .frame(maxWidth: 1000)
+            .frame(maxWidth: .infinity)
         }
         .background(Color(red: 0.05, green: 0.08, blue: 0.18).ignoresSafeArea())
         .foregroundColor(.white)
