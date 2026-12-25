@@ -78,14 +78,13 @@ jobs:
           bash Scripts/build-mobile-shims.sh
           bash Scripts/build-extension-host.sh --test
 
-      - name: Cache Swift packages and Xcode DerivedData
-        uses: irgaly/xcode-cache@v1
+      # irgaly/xcode-cache ships no Intel (darwin-x64) native module, so use actions/cache.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
         with:
-          key: xcode-cache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: xcode-cache-${{ runner.os }}-${{ runner.arch }}-
-          deriveddata-directory: ${{ runner.temp }}/DerivedData
-          swiftpm-cache-key: swiftpm-${{ runner.os }}-${{ hashFiles('Aidoku.xcodeproj/project.pbxproj', 'Packages/*/Package.swift') }}
-          swiftpm-cache-restore-keys: swiftpm-${{ runner.os }}-
+          path: ${{ runner.temp }}/DerivedData/SourcePackages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Aidoku.xcodeproj/project.pbxproj', 'Packages/*/Package.swift') }}
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Generate JVM export list
         run: bash Scripts/generate-openjdk-exports.sh
