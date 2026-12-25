@@ -1,4 +1,6 @@
-# TachiyomiAZ for iOS
+# Recomikku for iOS
+
+A fork of TachiyomiAZ iOS with Recom built in. GPLv3.
 
 TachiyomiAZ iOS is a sideload-focused manga reader for iPhone and iPad. It
 runs Tachiyomi/TachiyomiX JVM extension JARs through a bundled OpenJDK runtime

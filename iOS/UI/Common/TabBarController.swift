@@ -293,7 +293,7 @@ class TabBarController: UITabBarController {
         drawerHeaderView = header
 
         let appName = UILabel()
-        appName.text = "TachiyomiAZ"
+        appName.text = "Recomikku"
         appName.textColor = .white
         appName.font = .systemFont(ofSize: 24, weight: .medium)
         appName.translatesAutoresizingMaskIntoConstraints = false
