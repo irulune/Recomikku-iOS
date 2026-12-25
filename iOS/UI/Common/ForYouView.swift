@@ -1,3 +1,5 @@
+import AidokuRunner
+import CoreData
 import SwiftUI
 
 struct ForYouView: View {
@@ -127,7 +129,7 @@ struct ForYouView: View {
         loading = true
         failed = false
         defer { loading = false }
-        let library = CoreDataManager.shared.getLibraryManga().compactMap { $0.manga?.toManga() }
+        let library = CoreDataManager.shared.getLibraryManga().compactMap { $0.manga?.toNewManga() }
         let owned = Set(library.map { $0.title.lowercased() })
         do {
             var request = URLRequest(url: URL(string: "https://getrecom.vercel.app/api/for-you")!)

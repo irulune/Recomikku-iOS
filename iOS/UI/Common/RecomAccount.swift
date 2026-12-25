@@ -1,3 +1,5 @@
+import AidokuRunner
+import CoreData
 import SwiftUI
 import WebKit
 
@@ -148,7 +150,7 @@ extension RecomAccount {
     static func sync(sourceId: String, mangaId: String) async {
         guard !UserDefaults.standard.bool(forKey: "General.incognitoMode"), let cookie = await cookie() else { return }
         let item: [String: Any]? = await CoreDataManager.shared.container.performBackgroundTask { context in
-            guard let manga = CoreDataManager.shared.getManga(sourceId: sourceId, mangaId: mangaId, context: context)?.toManga()
+            guard let manga = CoreDataManager.shared.getManga(sourceId: sourceId, mangaId: mangaId, context: context)?.toNewManga()
             else { return nil }
             let history = CoreDataManager.shared.getHistoryForManga(sourceId: sourceId, mangaId: mangaId, context: context)
             var states: [Double: (finished: Bool, page: Int)] = [:]
@@ -474,7 +476,7 @@ extension RecomAccount {
     @MainActor
     static func importLibrary(progress: (String) -> Void) async throws {
         let cloud = try await library().map { $0.manga.title }
-        var owned = Set(CoreDataManager.shared.getLibraryManga().compactMap { $0.manga?.toManga().title.lowercased() })
+        var owned = Set(CoreDataManager.shared.getLibraryManga().compactMap { $0.manga?.toNewManga().title.lowercased() })
         var added = 0
         for (index, title) in cloud.enumerated() where !owned.contains(title.lowercased()) {
             progress("Searching \(index + 1) of \(cloud.count)…")
