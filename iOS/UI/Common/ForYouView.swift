@@ -179,6 +179,10 @@ struct RecomExploreView: View {
     @State private var origin = ""
     @State private var status = ""
     @State private var titles: [String] = []
+    @State private var covers: [String: String] = [:]
+    @State private var sort = "TRENDING_DESC"
+    @State private var page = 1
+    @State private var more = false
     @State private var message: String?
 
     var body: some View {
@@ -201,38 +205,57 @@ struct RecomExploreView: View {
                 Text("Finished").tag("FINISHED")
                 Text("On hiatus").tag("HIATUS")
             }
+            Picker("Sort", selection: $sort) {
+                Text("Trending").tag("TRENDING_DESC")
+                Text("Most popular").tag("POPULARITY_DESC")
+                Text("Top rated").tag("SCORE_DESC")
+            }
             Button("Search") { Task { await search() } }
             if let message { Text(message) }
             ForEach(titles, id: \.self) { title in
-                Button(title) { onSelect(title) }
+                Button { onSelect(title) } label: {
+                    HStack {
+                        AsyncImage(url: URL(string: covers[title] ?? "")) { $0.resizable().scaledToFill() } placeholder: {
+                            Color.secondary.opacity(0.2)
+                        }
+                        .frame(width: 44, height: 64)
+                        .clipped()
+                        Text(title)
+                    }
+                }
             }
+            if more { Button("Load more") { Task { await search(next: true) } } }
         }
         .navigationTitle("Explore")
     }
 
     @MainActor
-    private func search() async {
+    private func search(next: Bool = false) async {
         struct Result: Decodable {
             struct Body: Decodable {
                 struct Page: Decodable {
+                    struct Info: Decodable { let hasNextPage: Bool }
+                    struct Cover: Decodable { let large: String? }
                     struct Media: Decodable {
                         struct Title: Decodable { let english: String?; let romaji: String? }
                         let title: Title
+                        let coverImage: Cover
                     }
                     let media: [Media]
+                    let pageInfo: Info
                 }
                 let Page: Page
             }
             let data: Body
         }
-        var variables: [String: Any] = ["o": [text.isEmpty ? "TRENDING_DESC" : "SEARCH_MATCH"]]
+        var variables: [String: Any] = ["o": [text.isEmpty ? sort : "SEARCH_MATCH"], "p": next ? page + 1 : 1]
         if !text.isEmpty { variables["s"] = text }
         if !genre.isEmpty { variables["g"] = genre }
         if !origin.isEmpty { variables["c"] = origin }
         if !status.isEmpty { variables["st"] = status }
         let query = """
-        query($s:String,$g:String,$c:CountryCode,$st:MediaStatus,$o:[MediaSort]){Page(perPage:30){\
-        media(type:MANGA,isAdult:false,search:$s,genre:$g,countryOfOrigin:$c,status:$st,sort:$o){title{english romaji}}}}
+        query($p:Int,$s:String,$g:String,$c:CountryCode,$st:MediaStatus,$o:[MediaSort]){Page(page:$p,perPage:30){pageInfo{hasNextPage}\
+        media(type:MANGA,isAdult:false,search:$s,genre:$g,countryOfOrigin:$c,status:$st,sort:$o){title{english romaji} coverImage{large}}}}
         """
         do {
             var request = URLRequest(url: URL(string: "https://graphql.anilist.co")!)
@@ -240,10 +263,15 @@ struct RecomExploreView: View {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
             let (data, _) = try await URLSession.shared.data(for: request)
-            var seen = Set<String>()
-            titles = try JSONDecoder().decode(Result.self, from: data).data.Page.media
-                .compactMap { $0.title.english ?? $0.title.romaji }
-                .filter { seen.insert($0).inserted }
+            let result = try JSONDecoder().decode(Result.self, from: data).data.Page
+            if !next { titles = [] }
+            for media in result.media {
+                guard let title = media.title.english ?? media.title.romaji, !titles.contains(title) else { continue }
+                titles.append(title)
+                covers[title] = media.coverImage.large
+            }
+            page = next ? page + 1 : 1
+            more = result.pageInfo.hasNextPage
             message = titles.isEmpty ? "No results" : nil
         } catch {
             message = error.localizedDescription
