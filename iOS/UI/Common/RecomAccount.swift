@@ -190,3 +190,37 @@ extension RecomAccount {
         return try JSONDecoder().decode([CloudTitle].self, from: body)
     }
 }
+
+extension RecomAccount {
+    static func rate(title: String, rating: Int) async -> Bool {
+        guard let cookie = await cookie() else { return false }
+        var request = URLRequest(url: URL(string: "https://getrecom.vercel.app/api/rate")!)
+        request.httpMethod = "POST"
+        request.setValue("1", forHTTPHeaderField: "X-Recomikku")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(cookie, forHTTPHeaderField: "Cookie")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["title": title, "rating": rating])
+        guard let (_, response) = try? await URLSession.shared.data(for: request) else { return false }
+        return (response as? HTTPURLResponse)?.statusCode == 200
+    }
+}
+
+struct RecomRatingView: View {
+    let title: String
+    @State private var label = "Rate"
+
+    var body: some View {
+        if RecomAccount.signedIn {
+            Menu(label) {
+                ForEach(1...10, id: \.self) { score in
+                    Button("\(score)") {
+                        Task { @MainActor in
+                            let saved = await RecomAccount.rate(title: title, rating: score)
+                            label = saved ? "Rated \(score)/10" : "Couldn’t save, try again"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

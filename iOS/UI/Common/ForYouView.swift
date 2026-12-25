@@ -107,6 +107,7 @@ struct ForYouView: View {
                 preview = nil
                 onSelect(pick.title)
             }
+            RecomRatingView(title: pick.title)
             Button("Close") { preview = nil }
         }
         .padding()
