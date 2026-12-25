@@ -414,3 +414,12 @@ extension SearchViewController: UISearchBarDelegate {
         isSearchBarActive = false
     }
 }
+
+extension SearchViewController {
+    func search(_ query: String) {
+        loadViewIfNeeded()
+        searchController.searchBar.text = query
+        searchText = query
+        searchCommitToggle.toggle()
+    }
+}

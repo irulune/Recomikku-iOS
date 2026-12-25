@@ -45,7 +45,8 @@ class TabBarController: UITabBarController {
             title: NSLocalizedString("DOWNLOAD_QUEUE"),
             symbol: "arrow.down.circle.fill"
         ),
-        DrawerDestination(title: NSLocalizedString("SETTINGS"), symbol: "gear")
+        DrawerDestination(title: NSLocalizedString("SETTINGS"), symbol: "gear"),
+        DrawerDestination(title: "For You", symbol: "sparkles")
     ]
 
     private var originalFrame: CGRect = .zero
@@ -150,6 +151,13 @@ class TabBarController: UITabBarController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        overrideUserInterfaceStyle = .dark
+        let navy = UIColor(red: 0.05, green: 0.08, blue: 0.18, alpha: 1)
+        UITableView.appearance().backgroundColor = navy
+        UICollectionView.appearance().backgroundColor = navy
+        UINavigationBar.appearance().barTintColor = navy
+        UITabBar.appearance().barTintColor = navy
+        view.tintColor = UIColor(red: 0.91, green: 0.72, blue: 0.29, alpha: 1)
 
         let libraryViewController = NavigationController(rootViewController: LibraryViewController())
         let browseViewController = NavigationController(rootViewController: BrowseViewController())
@@ -204,6 +212,17 @@ class TabBarController: UITabBarController {
         extensionsViewController.navigationBar.prefersLargeTitles = true
         downloadQueueViewController.navigationBar.prefersLargeTitles = true
 
+        let forYouViewController = NavigationController()
+        let forYou = ForYouView { [weak forYouViewController] title in
+            let search = SearchViewController()
+            forYouViewController?.pushViewController(search, animated: true)
+            search.search(title)
+        }
+        forYouViewController.setViewControllers(
+            [UIHostingController(rootView: forYou.appTheme())], animated: false
+        )
+        forYouViewController.navigationBar.prefersLargeTitles = true
+
         let controllers = [
             libraryViewController,
             updatesViewController,
@@ -211,7 +230,8 @@ class TabBarController: UITabBarController {
             browseViewController,
             extensionsViewController,
             downloadQueueViewController,
-            settingsViewController
+            settingsViewController,
+            forYouViewController
         ]
         for (index, controller) in controllers.enumerated() {
             let destination = drawerDestinations[index]
@@ -224,12 +244,14 @@ class TabBarController: UITabBarController {
                 makeDrawerBarButtonItem()
         }
         drawerControllers = controllers
-        // UITabBarController automatically replaces destinations after the
-        // fifth with a "More" navigation controller. The tab bar is only a
-        // container here, so attach one drawer destination at a time.
-        setViewControllers([controllers[0]], animated: false)
-        tabBar.isHidden = true
-        configureDrawer()
+        controllers.forEach { $0.viewControllers.first?.navigationItem.leftBarButtonItem = nil }
+        let more = RecomMoreViewController(titles: drawerDestinations[1...2].map { $0.title }
+            + drawerDestinations[4...6].map { $0.title }) { [weak self] row in
+            self?.activateDrawerDestination(at: [1, 2, 4, 5, 6][row])
+        }
+        let moreViewController = NavigationController(rootViewController: more)
+        moreViewController.tabBarItem = UITabBarItem(title: "More", image: UIImage(systemName: "ellipsis"), tag: 8)
+        setViewControllers([forYouViewController, libraryViewController, browseViewController, moreViewController], animated: false)
 
         let updateCount = UserDefaults.standard.integer(forKey: "Browse.updateCount")
         browseViewController.tabBarItem.badgeValue = updateCount > 0 ? String(updateCount) : nil
@@ -279,7 +301,7 @@ class TabBarController: UITabBarController {
         drawerHeaderView = header
 
         let appName = UILabel()
-        appName.text = "TachiyomiAZ"
+        appName.text = "Recomikku"
         appName.textColor = .white
         appName.font = .systemFont(ofSize: 24, weight: .medium)
         appName.translatesAutoresizingMaskIntoConstraints = false
@@ -401,22 +423,16 @@ class TabBarController: UITabBarController {
 
     private func activateDrawerDestination(at index: Int) {
         guard drawerControllers.indices.contains(index) else { return }
-        selectedDrawerIndex = index
-        // Manga updates used to be pushed from the Library bell. Recreate that
-        // screen when it is selected from the drawer so its SwiftUI loading
-        // state and navigation coordinator always start in the same known-good
-        // state as the former Library entry point.
         if index == 1 {
             drawerControllers[index] = makeMangaUpdatesViewController()
+            drawerControllers[index].children.first?.navigationItem.leftBarButtonItem = nil
         }
         let controller = drawerControllers[index]
-        if selectedViewController !== controller {
-            setViewControllers([controller], animated: false)
-            view.bringSubviewToFront(drawerBackdrop)
-            view.bringSubviewToFront(drawerView)
+        if let tab = viewControllers?.firstIndex(of: controller) {
+            selectedIndex = tab
+        } else if presentedViewController == nil {
+            present(controller, animated: true)
         }
-        checkForSettingsPop()
-        updateDrawerSelection()
     }
 
     private func makeMangaUpdatesViewController() -> NavigationController {
@@ -503,7 +519,7 @@ extension TabBarController {
         libraryRefreshDetailLabel.text = NotificationManager.calculatingLibraryRefreshDetail
         libraryProgressView.setProgress(value: 0, withAnimation: false)
         libraryRefreshAccessory.layer.opacity = 0
-        view.insertSubview(libraryRefreshAccessory, belowSubview: drawerBackdrop)
+        view.addSubview(libraryRefreshAccessory)
         UIView.animate(withDuration: 0.5) {
             self.libraryRefreshAccessory.layer.opacity = 1
         }
@@ -523,11 +539,12 @@ extension TabBarController {
     }
 
     override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
         let height: CGFloat = 48
         let padding: CGFloat = 16
         libraryRefreshAccessory.frame = CGRect(
             x: view.safeAreaInsets.left + padding,
-            y: view.bounds.height - view.safeAreaInsets.bottom - height - padding,
+            y: view.bounds.height - view.safeAreaInsets.bottom - tabBar.frame.height - height - padding,
             width: view.bounds.width - padding * 2 - view.safeAreaInsets.left - view.safeAreaInsets.right,
             height: height
         )
@@ -592,4 +609,32 @@ extension TabBarController {
     }
 
     override var canBecomeFirstResponder: Bool { true }
+}
+
+final class RecomMoreViewController: UITableViewController {
+    private let titles: [String]
+    private let onSelect: (Int) -> Void
+
+    init(titles: [String], onSelect: @escaping (Int) -> Void) {
+        self.titles = titles
+        self.onSelect = onSelect
+        super.init(style: .insetGrouped)
+        title = "More"
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { titles.count }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell()
+        cell.textLabel?.text = titles[indexPath.row]
+        cell.accessoryType = .disclosureIndicator
+        return cell
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        onSelect(indexPath.row)
+    }
 }
