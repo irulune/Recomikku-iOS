@@ -45,7 +45,8 @@ class TabBarController: UITabBarController {
             title: NSLocalizedString("DOWNLOAD_QUEUE"),
             symbol: "arrow.down.circle.fill"
         ),
-        DrawerDestination(title: NSLocalizedString("SETTINGS"), symbol: "gear")
+        DrawerDestination(title: NSLocalizedString("SETTINGS"), symbol: "gear"),
+        DrawerDestination(title: "For You", symbol: "sparkles")
     ]
 
     private var originalFrame: CGRect = .zero
@@ -204,6 +205,17 @@ class TabBarController: UITabBarController {
         extensionsViewController.navigationBar.prefersLargeTitles = true
         downloadQueueViewController.navigationBar.prefersLargeTitles = true
 
+        let forYouViewController = NavigationController()
+        let forYou = ForYouView { [weak forYouViewController] title in
+            let search = SearchViewController()
+            forYouViewController?.pushViewController(search, animated: true)
+            search.search(title)
+        }
+        forYouViewController.setViewControllers(
+            [UIHostingController(rootView: forYou.appTheme())], animated: false
+        )
+        forYouViewController.navigationBar.prefersLargeTitles = true
+
         let controllers = [
             libraryViewController,
             updatesViewController,
@@ -211,7 +223,8 @@ class TabBarController: UITabBarController {
             browseViewController,
             extensionsViewController,
             downloadQueueViewController,
-            settingsViewController
+            settingsViewController,
+            forYouViewController
         ]
         for (index, controller) in controllers.enumerated() {
             let destination = drawerDestinations[index]
@@ -230,6 +243,7 @@ class TabBarController: UITabBarController {
         setViewControllers([controllers[0]], animated: false)
         tabBar.isHidden = true
         configureDrawer()
+        activateDrawerDestination(at: controllers.count - 1)
 
         let updateCount = UserDefaults.standard.integer(forKey: "Browse.updateCount")
         browseViewController.tabBarItem.badgeValue = updateCount > 0 ? String(updateCount) : nil
