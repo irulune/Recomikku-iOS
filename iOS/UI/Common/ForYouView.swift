@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ForYouView: View {
-    struct Pick: Decodable, Identifiable {
+    struct Pick: Decodable, Identifiable, Equatable {
         let id: Int
         let title: String
         let cover: String
@@ -18,6 +18,7 @@ struct ForYouView: View {
     @State private var loading = false
     @State private var failed = false
     @State private var showAccount = false
+    @State private var preview: Pick?
 
     var body: some View {
         ScrollView {
@@ -27,11 +28,30 @@ struct ForYouView: View {
                     Button("Retry") { Task { await load() } }
                 }
                 if loading { ProgressView().frame(maxWidth: .infinity) }
+                if let top = shelves.first?.items.prefix(5), !top.isEmpty {
+                    TabView {
+                        ForEach(Array(top)) { pick in
+                            Button { preview = pick } label: { cover(pick).overlay(banner(pick), alignment: .bottom) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .tabViewStyle(.page)
+                    .frame(maxWidth: 600)
+                    .frame(height: 420)
+                    .frame(maxWidth: .infinity)
+                }
                 ForEach(shelves, id: \.name) { shelf in
                     Text(shelf.name).font(.title2.bold())
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(shelf.items) { card($0) }
+                            ForEach(Array(shelf.items.enumerated()), id: \.element.id) { index, pick in
+                                HStack(alignment: .bottom, spacing: 2) {
+                                    if shelf.name == shelves.first?.name && index < 10 {
+                                        Text("\(index + 1)").font(.system(size: 56, weight: .heavy))
+                                    }
+                                    card(pick)
+                                }
+                            }
                         }
                     }
                 }
@@ -44,17 +64,16 @@ struct ForYouView: View {
             Button { showAccount = true } label: { Image(systemName: "person.crop.circle") }
         }
         .sheet(isPresented: $showAccount, onDismiss: { Task { await load() } }) { RecomAccountView() }
+        .sheet(isPresented: Binding(get: { preview != nil }, set: { if !$0 { preview = nil } })) {
+            if let preview { sheet(preview) }
+        }
         .task { if shelves.isEmpty { await load() } }
     }
 
     private func card(_ pick: Pick) -> some View {
-        Button { onSelect(pick.title) } label: {
+        Button { preview = pick } label: {
             VStack(alignment: .leading) {
-                AsyncImage(url: URL(string: pick.cover)) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color.secondary.opacity(0.2)
-                }
+                cover(pick)
                 .frame(width: 130, height: 190)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 Text(pick.title).font(.caption).lineLimit(2)
@@ -62,6 +81,32 @@ struct ForYouView: View {
             .frame(width: 130)
         }
         .buttonStyle(.plain)
+    }
+
+    private func cover(_ pick: Pick) -> some View {
+        AsyncImage(url: URL(string: pick.cover)) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Color.secondary.opacity(0.2)
+        }
+    }
+
+    private func banner(_ pick: Pick) -> some View {
+        Text(pick.title).font(.title2.bold()).foregroundColor(.white)
+            .frame(maxWidth: .infinity).padding(.vertical, 40).background(Color.black.opacity(0.6))
+    }
+
+    private func sheet(_ pick: Pick) -> some View {
+        VStack(spacing: 16) {
+            cover(pick).frame(width: 200, height: 290).clipShape(RoundedRectangle(cornerRadius: 16))
+            Text(pick.title).font(.title2.bold()).multilineTextAlignment(.center)
+            Button("Find on my sources") {
+                preview = nil
+                onSelect(pick.title)
+            }
+            Button("Close") { preview = nil }
+        }
+        .padding()
     }
 
     @MainActor
