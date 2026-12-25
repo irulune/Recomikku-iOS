@@ -38,7 +38,7 @@ jobs:
         if: steps.runtime-cache.outputs.cache-matched-key == ''
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: "15.4"
+          xcode-version: "16.4"
 
       # The pinned OpenJDK Mobile revision was built upstream with JDK 24.
       # A JDK 26 boot compiler exposes newer PreviewFeature metadata and makes
