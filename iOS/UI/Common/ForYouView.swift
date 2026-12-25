@@ -65,7 +65,7 @@ struct ForYouView: View {
         .accentColor(Color(red: 0.91, green: 0.72, blue: 0.29))
         .navigationTitle("For You")
         .toolbar {
-            Button { onSelect("") } label: { Image(systemName: "magnifyingglass") }
+            NavigationLink(destination: RecomExploreView(onSelect: onSelect)) { Image(systemName: "magnifyingglass") }
             NavigationLink(destination: CloudLibraryView(onSelect: onSelect)) { Image(systemName: "icloud") }
             Button { showAccount = true } label: { Image(systemName: "person.crop.circle") }
         }
@@ -168,6 +168,85 @@ struct CloudLibraryView: View {
             } catch {
                 message = error.localizedDescription
             }
+        }
+    }
+}
+
+struct RecomExploreView: View {
+    let onSelect: (String) -> Void
+    @State private var text = ""
+    @State private var genre = ""
+    @State private var origin = ""
+    @State private var status = ""
+    @State private var titles: [String] = []
+    @State private var message: String?
+
+    var body: some View {
+        List {
+            TextField("Search titles", text: $text, onCommit: { Task { await search() } })
+            Picker("Genre", selection: $genre) {
+                Text("Any").tag("")
+                ForEach(["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror", "Mystery", "Psychological",
+                         "Romance", "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"], id: \.self) { Text($0).tag($0) }
+            }
+            Picker("Origin", selection: $origin) {
+                Text("Any").tag("")
+                Text("Manga").tag("JP")
+                Text("Manhwa").tag("KR")
+                Text("Manhua").tag("CN")
+            }
+            Picker("Status", selection: $status) {
+                Text("Any").tag("")
+                Text("Releasing").tag("RELEASING")
+                Text("Finished").tag("FINISHED")
+                Text("On hiatus").tag("HIATUS")
+            }
+            Button("Search") { Task { await search() } }
+            if let message { Text(message) }
+            ForEach(titles, id: \.self) { title in
+                Button(title) { onSelect(title) }
+            }
+        }
+        .navigationTitle("Explore")
+    }
+
+    @MainActor
+    private func search() async {
+        struct Result: Decodable {
+            struct Body: Decodable {
+                struct Page: Decodable {
+                    struct Media: Decodable {
+                        struct Title: Decodable { let english: String?; let romaji: String? }
+                        let title: Title
+                    }
+                    let media: [Media]
+                }
+                let Page: Page
+            }
+            let data: Body
+        }
+        var variables: [String: Any] = ["o": [text.isEmpty ? "TRENDING_DESC" : "SEARCH_MATCH"]]
+        if !text.isEmpty { variables["s"] = text }
+        if !genre.isEmpty { variables["g"] = genre }
+        if !origin.isEmpty { variables["c"] = origin }
+        if !status.isEmpty { variables["st"] = status }
+        let query = """
+        query($s:String,$g:String,$c:CountryCode,$st:MediaStatus,$o:[MediaSort]){Page(perPage:30){\
+        media(type:MANGA,isAdult:false,search:$s,genre:$g,countryOfOrigin:$c,status:$st,sort:$o){title{english romaji}}}}
+        """
+        do {
+            var request = URLRequest(url: URL(string: "https://graphql.anilist.co")!)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["query": query, "variables": variables])
+            let (data, _) = try await URLSession.shared.data(for: request)
+            var seen = Set<String>()
+            titles = try JSONDecoder().decode(Result.self, from: data).data.Page.media
+                .compactMap { $0.title.english ?? $0.title.romaji }
+                .filter { seen.insert($0).inserted }
+            message = titles.isEmpty ? "No results" : nil
+        } catch {
+            message = error.localizedDescription
         }
     }
 }
