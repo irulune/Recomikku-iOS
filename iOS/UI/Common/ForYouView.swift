@@ -63,6 +63,7 @@ struct ForYouView: View {
         .accentColor(Color(red: 0.91, green: 0.72, blue: 0.29))
         .navigationTitle("For You")
         .toolbar {
+            Button { onSelect("") } label: { Image(systemName: "magnifyingglass") }
             NavigationLink(destination: CloudLibraryView(onSelect: onSelect)) { Image(systemName: "icloud") }
             Button { showAccount = true } label: { Image(systemName: "person.crop.circle") }
         }
