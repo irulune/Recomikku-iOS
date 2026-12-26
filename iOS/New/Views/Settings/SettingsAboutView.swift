@@ -32,16 +32,16 @@ struct SettingsAboutView: View {
 
             Section {
                 SettingView(setting: .init(
+                    title: "Recom Website",
+                    value: .link(.init(url: "https://getrecom.vercel.app", external: true))
+                ))
+                SettingView(setting: .init(
                     title: NSLocalizedString("GITHUB_REPO"),
-                    value: .link(.init(url: "https://github.com/az4521/TachiyomiAZiOS"))
+                    value: .link(.init(url: "https://github.com/recomik/Recomikku-iOS"))
                 ))
                 SettingView(setting: .init(
                     title: NSLocalizedString("DISCORD_SERVER"),
                     value: .link(.init(url: "https://discord.gg/mihon", external: true))
-                ))
-                SettingView(setting: .init(
-                    title: NSLocalizedString("SUPPORT_VIA_KOFI"),
-                    value: .link(.init(url: "https://ko-fi.com/az4521", external: true))
                 ))
             }
 

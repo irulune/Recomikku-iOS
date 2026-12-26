@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-REPOSITORY = "irulune/Recomikku-iOS"
+REPOSITORY = "recomik/Recomikku-iOS"
 DEFAULT_JSON = Path(".github/workflows/supporting/altstore/apps.json")
 
 

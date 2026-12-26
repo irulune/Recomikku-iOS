@@ -25,108 +25,124 @@ enum Settings {
                 value: .toggle(.init(subtitle: NSLocalizedString("INCOGNITO_MODE_TEXT")))
             )
         ]))),
-        .init(value: .group(.init(items: [
-            .init(
-                title: NSLocalizedString("APPEARANCE"),
-                value: .page(.init(
-                    items: appearanceSettings,
-                    inlineTitle: true,
-                    icon: .system(name: "textformat.size", color: "blue")
-                ))
-            ),
-            .init(
-                title: NSLocalizedString("LIBRARY"),
-                value: .page(.init(
-                    items: librarySettings,
-                    inlineTitle: true,
-                    icon: .system(name: "books.vertical.fill", color: "red")
-                ))
-            ),
-            .init(
-                title: NSLocalizedString("READER"),
-                value: .page(.init(
-                    items: readerSettings,
-                    inlineTitle: true,
-                    icon: .system(name: "book.fill", color: "green")
-                ))
-            ),
-            .init(
-                key: "Tracking",
-                title: NSLocalizedString("TRACKING"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "clock.arrow.2.circlepath", color: "orange", inset: 4)
-                ))
-            ),
-            .init(
-                title: NSLocalizedString("ICLOUD_SYNC"),
-                value: .page(.init(
-                    items: [
-                        .init(value: .group(.init(items: [
-                            .init(
-                                key: "General.icloudSync",
-                                title: String(format: NSLocalizedString("%@_EXPERIMENTAL"), NSLocalizedString("ICLOUD_SYNC")),
-                                requires: "Flag.isiCloudAvailable",
-                                value: .toggle(.init())
-                            )
-                        ])))
-                    ],
-                    icon: .system(name: "icloud.fill", color: "blue"),
-                    info: NSLocalizedString(
-                        UserDefaults.standard.bool(forKey: "Flag.isSideloaded")
-                            ? "ICLOUD_SYNC_TEXT_SIDELOADED"
-                            : "ICLOUD_SYNC_TEXT_EXPERIMENTAL"
-                    )
-                ))
-            ),
-            .init(
-                title: NSLocalizedString("ADVANCED"),
-                value: .page(.init(
-                    items: advancedSettings,
-                    inlineTitle: true,
-                    icon: .system(name: "gearshape.2.fill", color: "gray", inset: 4)
-                ))
-            )
-        ]))),
-        .init(value: .group(.init(items: [
-            .init(
-                key: "About",
-                title: NSLocalizedString("ABOUT"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "info.circle.fill", color: "gray", inset: 6)
-                ))
-            ),
-            .init(
-                key: "Insights",
-                title: NSLocalizedString("INSIGHTS"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "chart.bar.xaxis", color: "indigo")
-                ))
-            ),
-            .init(
-                key: "Backups",
-                title: NSLocalizedString("BACKUPS"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "externaldrive.fill", color: "red")
-                ))
-            ),
-            .init(
-                key: "Downloads",
-                title: NSLocalizedString("DOWNLOADS"),
-                value: .page(.init(
-                    items: downloadSettings,
-                    inlineTitle: true,
-                    icon: .system(name: "arrow.down.circle.fill", color: "blue", inset: 6)
-                ))
-            )
-        ])))
+        .init(
+            title: "Personalize",
+            value: .group(.init(items: [
+                .init(
+                    title: NSLocalizedString("APPEARANCE"),
+                    value: .page(.init(
+                        items: appearanceSettings,
+                        inlineTitle: true,
+                        icon: .system(name: "paintbrush.fill", color: "purple")
+                    ))
+                ),
+                .init(
+                    key: "Insights",
+                    title: NSLocalizedString("INSIGHTS"),
+                    value: .page(.init(
+                        items: [],
+                        inlineTitle: true,
+                        icon: .system(name: "chart.bar.xaxis", color: "indigo")
+                    ))
+                )
+            ]))
+        ),
+        .init(
+            title: "Reading & library",
+            value: .group(.init(items: [
+                .init(
+                    title: NSLocalizedString("LIBRARY"),
+                    value: .page(.init(
+                        items: librarySettings,
+                        inlineTitle: true,
+                        icon: .system(name: "books.vertical.fill", color: "red")
+                    ))
+                ),
+                .init(
+                    title: NSLocalizedString("READER"),
+                    value: .page(.init(
+                        items: readerSettings,
+                        inlineTitle: true,
+                        icon: .system(name: "book.fill", color: "green")
+                    ))
+                ),
+                .init(
+                    key: "Downloads",
+                    title: NSLocalizedString("DOWNLOADS"),
+                    value: .page(.init(
+                        items: downloadSettings,
+                        inlineTitle: true,
+                        icon: .system(name: "arrow.down.circle.fill", color: "blue", inset: 6)
+                    ))
+                )
+            ]))
+        ),
+        .init(
+            title: "Services & sources",
+            value: .group(.init(items: [
+                .init(
+                    key: "Tracking",
+                    title: NSLocalizedString("TRACKING"),
+                    value: .page(.init(
+                        items: [],
+                        inlineTitle: true,
+                        icon: .system(name: "clock.arrow.2.circlepath", color: "orange", inset: 4)
+                    ))
+                ),
+                .init(
+                    title: NSLocalizedString("ICLOUD_SYNC"),
+                    value: .page(.init(
+                        items: [
+                            .init(value: .group(.init(items: [
+                                .init(
+                                    key: "General.icloudSync",
+                                    title: String(format: NSLocalizedString("%@_EXPERIMENTAL"), NSLocalizedString("ICLOUD_SYNC")),
+                                    requires: "Flag.isiCloudAvailable",
+                                    value: .toggle(.init())
+                                )
+                            ])))
+                        ],
+                        icon: .system(name: "icloud.fill", color: "blue"),
+                        info: NSLocalizedString(
+                            UserDefaults.standard.bool(forKey: "Flag.isSideloaded")
+                                ? "ICLOUD_SYNC_TEXT_SIDELOADED"
+                                : "ICLOUD_SYNC_TEXT_EXPERIMENTAL"
+                        )
+                    ))
+                )
+            ]))
+        ),
+        .init(
+            title: "Data & system",
+            value: .group(.init(items: [
+                .init(
+                    key: "Backups",
+                    title: NSLocalizedString("BACKUPS"),
+                    value: .page(.init(
+                        items: [],
+                        inlineTitle: true,
+                        icon: .system(name: "externaldrive.fill", color: "red")
+                    ))
+                ),
+                .init(
+                    title: NSLocalizedString("ADVANCED"),
+                    value: .page(.init(
+                        items: advancedSettings,
+                        inlineTitle: true,
+                        icon: .system(name: "gearshape.2.fill", color: "gray", inset: 4)
+                    ))
+                ),
+                .init(
+                    key: "About",
+                    title: NSLocalizedString("ABOUT"),
+                    value: .page(.init(
+                        items: [],
+                        inlineTitle: true,
+                        icon: .system(name: "info.circle.fill", color: "gray", inset: 6)
+                    ))
+                )
+            ]))
+        )
     ]
 }
 

@@ -1063,6 +1063,15 @@ extension MangaManager {
             await NotificationManager.shared.notifyNewChapters(pendingNotifications)
         }
 
+#if !os(macOS)
+        let updatedIdentifiers = pendingNotifications.map(\.mangaIdentifier)
+        if !updatedIdentifiers.isEmpty {
+            Task {
+                await RecomAccount.pushUpdates(identifiers: updatedIdentifiers)
+            }
+        }
+#endif
+
         if updateMetadata {
             for mangaItem in filteredManga {
                 guard let newInfo = newDetails[mangaItem.identifier] else { continue }

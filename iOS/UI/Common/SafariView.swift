@@ -15,7 +15,7 @@ struct SafariView: UIViewControllerRepresentable {
         let url = if let url, url.scheme == "http" || url.scheme == "https" {
             url
         } else {
-            URL(string: "https://github.com/az4521/TachiyomiAZiOS")!
+            URL(string: "https://github.com/recomik/Recomikku-iOS")!
         }
         return SFSafariViewController(url: url)
     }

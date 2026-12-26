@@ -20,6 +20,8 @@ enum AniListQueries {
           status
           format
           coverImage {
+            extraLarge
+            large
             medium
           }
           mediaListEntry {
@@ -42,6 +44,8 @@ enum AniListQueries {
           status
           format
           coverImage {
+            extraLarge
+            large
             medium
           }
           mediaListEntry {
@@ -63,6 +67,8 @@ enum AniListQueries {
         status
         format
         coverImage {
+          extraLarge
+          large
           medium
         }
       }
@@ -208,6 +214,7 @@ struct MediaTitle: Codable, Sendable {
 }
 
 struct MediaImage: Codable, Sendable {
+    var extraLarge: String?
     var large: String?
     var medium: String?
 }

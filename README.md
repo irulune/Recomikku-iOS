@@ -30,23 +30,24 @@ plz don't sue me
 
 ## Install with AltStore or SideStore
 
-Add the TachiyomiAZ iOS source:
+Add the Recomikku iOS source:
 
-**[Add to AltStore](altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Faz4521%2FTachiyomiAZiOS%2Frefs%2Fheads%2Faltstore%2Fapps.json)**
+**[Add to AltStore](altstore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Frecomik%2FRecomikku-iOS%2Frefs%2Fheads%2Faltstore%2Fapps.json)**
 
 Source URL:
 
 ```text
-https://raw.githubusercontent.com/az4521/TachiyomiAZiOS/refs/heads/altstore/apps.json
+https://raw.githubusercontent.com/recomik/Recomikku-iOS/refs/heads/altstore/apps.json
 ```
 
 The source follows successful builds from `main` and provides the current
 unsigned IPA. AltStore or SideStore signs it with your Apple ID during
 installation. The app is not distributed through the App Store or TestFlight.
 
-You can also download `TachiyomiAZ-iOS.ipa` from the repository's
-[nightly release](https://github.com/az4521/TachiyomiAZiOS/releases/tag/nightly)
-and install it using AltStore, SideStore, or Sideloadly.
+You can also download `Recomikku-iOS.ipa` from the repository's
+[nightly release](https://github.com/recomik/Recomikku-iOS/releases/tag/nightly)
+or visit [getrecom.vercel.app](https://getrecom.vercel.app) and install it using
+AltStore, SideStore, or Sideloadly.
 
 ## Add an extension repository
 
@@ -145,9 +146,9 @@ More implementation details are available in
 
 ## Support and development
 
-- [GitHub issues](https://github.com/az4521/TachiyomiAZiOS/issues)
+- [GitHub issues](https://github.com/recomik/Recomikku-iOS/issues)
+- [Website](https://getrecom.vercel.app)
 - [Discord](https://discord.gg/mihon)
-- [Ko-fi](https://ko-fi.com/az4521)
 
 Contributions are welcome through pull requests. Please keep source-specific
 workarounds out of the shared compatibility layer when an Android API or
