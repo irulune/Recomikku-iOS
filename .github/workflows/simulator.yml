@@ -1,0 +1,146 @@
+name: Build Simulator App
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/simulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-simulator:
+    name: Build arm64 Simulator .app
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26.4.1"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Verify external AidokuRunner is absent
+        run: bash Scripts/check-no-external-aidokurunner.sh
+
+      - name: Cache iOS 15 OpenJDK runtime
+        id: runtime-cache
+        uses: actions/cache@v4
+        with:
+          path: Vendor/OpenJDK
+          key: openjdk-ios15-run-51521080706
+
+      - name: Download saved iOS 15 OpenJDK runtime
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51521080706 --name OpenJDK-iOS15 --dir Vendor/OpenJDK
+
+      - name: Restore JVM compatibility cache
+        uses: actions/cache@v4
+        with:
+          path: Runtime/ExtensionHost/compat
+          key: tachiyomiaz-suwayomi-${{ runner.os }}-${{ hashFiles('Scripts/bootstrap-suwayomi-compat.sh', 'Scripts/build-mobile-shims.sh', 'Scripts/gradle/copy-suwayomi-runtime.init.gradle', 'Scripts/patches/suwayomi-ios-runtime.patch', 'Runtime/MobileCompatShims/src/**') }}
+
+      - name: Bootstrap JVM compatibility layer
+        run: |
+          if [[ ! -f Runtime/ExtensionHost/compat/server-1.0.jar ]]; then
+            for attempt in 1 2 3; do
+              if bash Scripts/bootstrap-suwayomi-compat.sh; then
+                break
+              fi
+              if [[ "$attempt" == 3 ]]; then
+                echo "JVM compatibility bootstrap failed after $attempt attempts." >&2
+                exit 1
+              fi
+              echo "JVM compatibility bootstrap attempt $attempt failed; retrying in 15 seconds." >&2
+              sleep 15
+            done
+          fi
+          bash Scripts/build-mobile-shims.sh
+          bash Scripts/build-extension-host.sh --test
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/DerivedData/SourcePackages
+          key: swiftpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Aidoku.xcodeproj/project.pbxproj', 'Packages/*/Package.swift') }}
+          restore-keys: swiftpm-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Generate JVM export list
+        run: bash Scripts/generate-openjdk-exports.sh
+
+      - name: Build arm64 iOS Simulator app
+        run: |
+          xcodebuild \
+            -project Aidoku.xcodeproj \
+            -scheme "Aidoku (iOS)" \
+            -configuration Release \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -skipPackagePluginValidation \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY= \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            build
+
+      - name: Package Simulator .app zip
+        id: package
+        run: |
+          sha_short="${GITHUB_SHA:0:7}"
+          products_dir="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator"
+          app_path="$products_dir/Aidoku.app"
+          test -d "$app_path"
+          zip_name="Recomikku-iOS-Simulator-arm64-$sha_short.app.zip"
+          zip_path="$RUNNER_TEMP/$zip_name"
+          ditto -c -k --sequesterRsrc --keepParent "$app_path" "$zip_path"
+          unzip -t "$zip_path" >/dev/null
+          (
+            cd "$RUNNER_TEMP"
+            shasum -a 256 "$zip_name" > "$zip_name.sha256"
+          )
+          lipo -info "$app_path/Aidoku" || true
+          ls -lh "$zip_path"
+          echo "sha_short=$sha_short" >> "$GITHUB_OUTPUT"
+          echo "zip_name=$zip_name" >> "$GITHUB_OUTPUT"
+          echo "zip_path=$zip_path" >> "$GITHUB_OUTPUT"
+          echo "checksum_path=$zip_path.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Simulator .app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Recomikku-iOS-Simulator-arm64-${{ steps.package.outputs.sha_short }}
+          path: |
+            ${{ steps.package.outputs.zip_path }}
+            ${{ steps.package.outputs.checksum_path }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Add summary
+        env:
+          ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+        run: |
+          {
+            echo "## iOS Simulator .app (arm64)"
+            echo
+            echo "Built \`$ZIP_NAME\` for Apple Silicon / arm64 iOS Simulators (Appetize.io, cloud simulators, or Xcode)."
+          } >> "$GITHUB_STEP_SUMMARY"
