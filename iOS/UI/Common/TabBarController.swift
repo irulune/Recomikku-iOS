@@ -151,13 +151,8 @@ class TabBarController: UITabBarController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = .dark
-        let navy = UIColor(red: 0.05, green: 0.08, blue: 0.18, alpha: 1)
-        UITableView.appearance().backgroundColor = navy
-        UICollectionView.appearance().backgroundColor = navy
-        UINavigationBar.appearance().barTintColor = navy
-        UITabBar.appearance().barTintColor = navy
-        view.tintColor = UIColor(red: 0.91, green: 0.72, blue: 0.29, alpha: 1)
+        view.tintColor = AppAccentColor.uiColor
+        RecomAccount.launchSync()
 
         let libraryViewController = NavigationController(rootViewController: LibraryViewController())
         let browseViewController = NavigationController(rootViewController: BrowseViewController())
@@ -245,11 +240,26 @@ class TabBarController: UITabBarController {
         }
         drawerControllers = controllers
         controllers.forEach { $0.viewControllers.first?.navigationItem.leftBarButtonItem = nil }
-        let more = RecomMoreViewController(titles: drawerDestinations[1...2].map { $0.title }
-            + drawerDestinations[4...6].map { $0.title }) { [weak self] row in
-            self?.activateDrawerDestination(at: [1, 2, 4, 5, 6][row])
-        }
-        let moreViewController = NavigationController(rootViewController: more)
+        let moreView = RecomMoreView(
+            onSelectDestination: { [weak self] index in
+                self?.activateDrawerDestination(at: index)
+            },
+            onOpenCloudLibrary: { [weak self] in
+                guard let self else { return }
+                let cloud = CloudLibraryView { [weak self] title in
+                    guard let self else { return }
+                    let search = SearchViewController()
+                    self.selectedViewController?.show(search, sender: nil)
+                    search.search(title)
+                }
+                let hosting = UIHostingController(rootView: cloud.appTheme())
+                (self.selectedViewController as? UINavigationController)?.pushViewController(hosting, animated: true)
+            }
+        )
+        let moreHosting = UIHostingController(rootView: moreView.appTheme())
+        moreHosting.title = "More"
+        let moreViewController = NavigationController(rootViewController: moreHosting)
+        moreViewController.navigationBar.prefersLargeTitles = true
         moreViewController.tabBarItem = UITabBarItem(title: "More", image: UIImage(systemName: "ellipsis"), tag: 8)
         setViewControllers([forYouViewController, libraryViewController, browseViewController, moreViewController], animated: false)
 
@@ -611,30 +621,258 @@ extension TabBarController {
     override var canBecomeFirstResponder: Bool { true }
 }
 
-final class RecomMoreViewController: UITableViewController {
-    private let titles: [String]
-    private let onSelect: (Int) -> Void
+private struct RecomMoreView: View {
+    let onSelectDestination: (Int) -> Void
+    let onOpenCloudLibrary: () -> Void
 
-    init(titles: [String], onSelect: @escaping (Int) -> Void) {
-        self.titles = titles
-        self.onSelect = onSelect
-        super.init(style: .insetGrouped)
-        title = "More"
+    @AppStorage("General.incognitoMode") private var incognitoMode = false
+    @AppStorage("General.useSystemAppearance") private var useSystemAppearance = true
+    @State private var showProfile = false
+    @State private var syncing = false
+    @State private var lastSync = RecomAccount.lastSyncText
+    @State private var syncStatus: String?
+
+    private let gold = Color(red: 0.91, green: 0.72, blue: 0.29)
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                profileHeroCard
+                quickToggles
+                sectionCard(
+                    title: "READING & ACTIVITY",
+                    rows: [
+                        MoreRow(title: NSLocalizedString("RECENT_UPDATES", value: "Recent Updates", comment: ""),
+                                icon: "bell.fill", color: .orange) { onSelectDestination(1) },
+                        MoreRow(title: NSLocalizedString("READING_HISTORY", value: "Reading History", comment: ""),
+                                icon: "clock.fill", color: .teal) { onSelectDestination(2) }
+                    ]
+                )
+                sectionCard(
+                    title: "LIBRARY & DATA",
+                    rows: [
+                        MoreRow(title: NSLocalizedString("EXTENSIONS", value: "Extensions", comment: ""),
+                                icon: "shippingbox.fill", color: .purple) { onSelectDestination(4) },
+                        MoreRow(title: NSLocalizedString("DOWNLOAD_QUEUE"),
+                                icon: "arrow.down.circle.fill", color: .blue) { onSelectDestination(5) },
+                        MoreRow(title: "Cloud library",
+                                icon: "icloud.fill", color: gold) { onOpenCloudLibrary() }
+                    ]
+                )
+                sectionCard(
+                    title: "APP",
+                    rows: [
+                        MoreRow(title: NSLocalizedString("SETTINGS"),
+                                icon: "gearshape.fill", color: .gray) { onSelectDestination(6) }
+                    ]
+                )
+            }
+            .padding(16)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .navigationTitle("More")
+        .sheet(isPresented: $showProfile, onDismiss: {
+            lastSync = RecomAccount.lastSyncText
+        }) {
+            RecomAccountView()
+        }
+        .onAppear {
+            lastSync = RecomAccount.lastSyncText
+        }
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { titles.count }
-
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = UITableViewCell()
-        cell.textLabel?.text = titles[indexPath.row]
-        cell.accessoryType = .disclosureIndicator
-        return cell
+    private var profileHeroCard: some View {
+        Button { showProfile = true } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(gold.opacity(0.18))
+                            .frame(width: 48, height: 48)
+                        Image(systemName: RecomAccount.signedIn ? "icloud.fill" : "person.crop.circle")
+                            .font(.title2)
+                            .foregroundColor(gold)
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(RecomAccount.signedIn ? "Recom account" : "Sign in to Recom")
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                        Text(syncStatus ?? (lastSync.map { "Last synced \($0)" } ?? "Cloud sync for library & updates"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if RecomAccount.signedIn {
+                        Button {
+                            runQuickSync()
+                        } label: {
+                            HStack(spacing: 5) {
+                                if syncing {
+                                    ProgressView().scaleEffect(0.75)
+                                } else {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .font(.caption.weight(.bold))
+                                }
+                                Text(syncing ? "Syncing" : "Sync")
+                                    .font(.caption.weight(.bold))
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(gold)
+                            .foregroundColor(.black)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(syncing)
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            .padding(16)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
     }
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        onSelect(indexPath.row)
+    private var quickToggles: some View {
+        HStack(spacing: 12) {
+            toggleCard(
+                title: "Incognito",
+                subtitle: incognitoMode ? "History paused" : "Tracking on",
+                icon: "eyeglasses",
+                color: .indigo,
+                isOn: incognitoMode
+            ) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                incognitoMode.toggle()
+                NotificationCenter.default.post(name: .incognitoMode, object: nil)
+            }
+            toggleCard(
+                title: "System theme",
+                subtitle: useSystemAppearance ? "Auto light/dark" : "Manual",
+                icon: "circle.lefthalf.filled",
+                color: .blue,
+                isOn: useSystemAppearance
+            ) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                useSystemAppearance.toggle()
+                if useSystemAppearance {
+                    UIApplication.shared.firstKeyWindow?.overrideUserInterfaceStyle = .unspecified
+                } else {
+                    let isLight = UserDefaults.standard.integer(forKey: "General.appearance") == 0
+                    UIApplication.shared.firstKeyWindow?.overrideUserInterfaceStyle = isLight ? .light : .dark
+                }
+            }
+        }
+    }
+
+    private func toggleCard(
+        title: String,
+        subtitle: String,
+        icon: String,
+        color: Color,
+        isOn: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Image(systemName: icon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(isOn ? .white : color)
+                        .frame(width: 30, height: 30)
+                        .background(isOn ? color : color.opacity(0.14))
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    Spacer()
+                    Circle()
+                        .fill(isOn ? color : Color.secondary.opacity(0.25))
+                        .frame(width: 10, height: 10)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.primary)
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isOn ? color.opacity(0.12) : Color(.secondarySystemGroupedBackground))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(isOn ? color.opacity(0.4) : Color.clear, lineWidth: 1)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private struct MoreRow: Identifiable {
+        let id = UUID()
+        let title: String
+        let icon: String
+        let color: Color
+        let action: () -> Void
+    }
+
+    private func sectionCard(title: String, rows: [MoreRow]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundColor(.secondary)
+                .padding(.leading, 6)
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    Button(action: row.action) {
+                        HStack(spacing: 12) {
+                            Image(systemName: row.icon)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(row.color)
+                                .frame(width: 32, height: 32)
+                                .background(row.color.opacity(0.14))
+                                .clipShape(RoundedRectangle(cornerRadius: 9))
+                            Text(row.title)
+                                .font(.body)
+                                .foregroundColor(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if index < rows.count - 1 {
+                        Divider().padding(.leading, 58)
+                    }
+                }
+            }
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+        }
+    }
+
+    private func runQuickSync() {
+        guard !syncing else { return }
+        syncing = true
+        syncStatus = "Syncing…"
+        Task { @MainActor in
+            let count = await RecomAccount.forceSyncAll()
+            lastSync = RecomAccount.lastSyncText
+            syncStatus = count.map { "Synced \($0) titles" } ?? "Sync failed"
+            syncing = false
+        }
     }
 }

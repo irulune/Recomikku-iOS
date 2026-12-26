@@ -10,7 +10,7 @@ import Foundation
 actor BangumiApi {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
-    private let userAgent = "TachiyomiAZ/iOS (https://github.com/az4521/TachiyomiAZiOS)"
+    private let userAgent = "Recomikku/iOS (https://github.com/recomik/Recomikku-iOS)"
 
     nonisolated let oauth = OAuthClient(
         id: "bangumi",

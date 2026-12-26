@@ -163,7 +163,7 @@ final class AniListTracker: OAuthTracker {
             return [TrackSearchItem(
                 id: String(media.id ?? 0),
                 title: media.title?.userPreferred,
-                coverUrl: media.coverImage?.medium,
+                coverUrl: media.coverImage?.extraLarge ?? media.coverImage?.large ?? media.coverImage?.medium,
                 description: media.description,
                 status: getPublishingStatus(statusString: media.status ?? ""),
                 type: getMediaType(typeString: media.format ?? ""),
@@ -183,7 +183,7 @@ final class AniListTracker: OAuthTracker {
             TrackSearchItem(
                 id: String($0.id ?? 0),
                 title: $0.title?.userPreferred,
-                coverUrl: $0.coverImage?.medium,
+                coverUrl: $0.coverImage?.extraLarge ?? $0.coverImage?.large ?? $0.coverImage?.medium,
                 description: $0.description,
                 status: getPublishingStatus(statusString: $0.status ?? ""),
                 type: getMediaType(typeString: $0.format ?? ""),

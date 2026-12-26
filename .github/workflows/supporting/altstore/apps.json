@@ -1,25 +1,25 @@
 {
   "name": "Recomikku iOS",
   "identifier": "app.tachiyomiaz.altstore",
-  "sourceURL": "https://raw.githubusercontent.com/irulune/Recomikku-iOS/refs/heads/altstore/apps.json",
+  "sourceURL": "https://raw.githubusercontent.com/recomik/Recomikku-iOS/refs/heads/altstore/apps.json",
   "subtitle": "Tachiyomi extension compatibility for iPhone and iPad",
   "description": "A sideload-focused manga reader for iOS and iPadOS with user-provided Tachiyomi and TachiyomiX extension repositories.",
-  "iconURL": "https://raw.githubusercontent.com/irulune/Recomikku-iOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
-  "website": "https://github.com/irulune/Recomikku-iOS",
-  "tintColor": "54759e",
+  "iconURL": "https://raw.githubusercontent.com/recomik/Recomikku-iOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
+  "website": "https://getrecom.vercel.app",
+  "tintColor": "e8b84a",
   "nsfw": false,
   "featuredApps": [
-    "app.tachiyomiaz.TachiyomiAZ"
+    "com.irulune.recomikku"
   ],
   "apps": [
     {
       "name": "Recomikku",
-      "bundleIdentifier": "app.tachiyomiaz.TachiyomiAZ",
-      "developerName": "az4521",
-      "subtitle": "A Tachiyomi-compatible manga reader for iOS",
-      "localizedDescription": "Browse and read manga using repositories and extensions supplied by the user. Includes library management, downloads, tracking, source filters, and Mihon-compatible backups.",
-      "iconURL": "https://raw.githubusercontent.com/irulune/Recomikku-iOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
-      "tintColor": "54759e",
+      "bundleIdentifier": "com.irulune.recomikku",
+      "developerName": "Recomik",
+      "subtitle": "A Tachiyomi-compatible manga reader with Recom built in",
+      "localizedDescription": "Browse and read manga using repositories and extensions supplied by the user. Includes Recom recommendations, automatic cloud sync, library management, downloads, tracking, source filters, and Mihon-compatible backups.",
+      "iconURL": "https://raw.githubusercontent.com/recomik/Recomikku-iOS/refs/heads/main/Shared/Assets.xcassets/AppIcon.appiconset/Icon.png",
+      "tintColor": "e8b84a",
       "category": "entertainment",
       "appPermissions": {
         "entitlements": [

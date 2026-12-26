@@ -33,5 +33,5 @@ jobs:
           folder: .github/workflows/supporting/altstore
           git-config-name: github-actions[bot]
           git-config-email: github-actions[bot]@users.noreply.github.com
-          commit-message: Update TachiyomiAZ AltStore source
+          commit-message: Update Recomikku AltStore source
           single-commit: true
